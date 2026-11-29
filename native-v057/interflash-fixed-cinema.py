@@ -65,7 +65,7 @@ rows.write_text(s, encoding="utf-8")
 
 shell = features / "shell/OwnTVShell.kt"
 edit(shell, 'top = if (clientMode && selectedSection == MainSection.SERIES) 80.mpx else if (classicVod) 94.mpx else if (clientMode) 112.mpx else 0.dp,',
-    'top = if (clientMode && selectedSection == MainSection.MOVIES) 66.mpx else if (clientMode && selectedSection == MainSection.SERIES) 80.mpx else if (classicVod) 94.mpx else if (clientMode) 112.mpx else 0.dp,')
+    'top = if (clientMode && selectedSection == MainSection.MOVIES) 12.mpx else if (clientMode && selectedSection == MainSection.SERIES) 80.mpx else if (classicVod) 94.mpx else if (clientMode) 112.mpx else 0.dp,')
 rail = features / "shell/components/StageRail.kt"
 edit(rail, 'modifier.fillMaxWidth().padding(top = if (selected == MainSection.SERIES) 8.mpx else 20.mpx).height(72.mpx)',
     'modifier.fillMaxWidth().padding(top = if (selected == MainSection.MOVIES) 4.mpx else if (selected == MainSection.SERIES) 8.mpx else 20.mpx).height(if (selected == MainSection.MOVIES) 62.mpx else 72.mpx)')

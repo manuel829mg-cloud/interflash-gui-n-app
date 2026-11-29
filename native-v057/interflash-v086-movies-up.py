@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""The Movies-only offset is applied by interflash-fixed-cinema.py.
-Do not mutate the already generated shell a second time.
-"""
+"""Change Movies offset after the Series layout patch, leaving Series untouched."""
 from pathlib import Path
 
 shell = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt")
 source = shell.read_text(encoding="utf-8")
-assert "MainSection.MOVIES) 12.mpx" in source, "Movies 12.mpx offset missing after cinema layout patch"
-print("Verified Movies 12 mpx offset; poster sizes unchanged.")
+old = "top = if (clientMode && selectedSection in listOf(MainSection.MOVIES, MainSection.SERIES)) 66.mpx"
+new = "top = if (clientMode && selectedSection == MainSection.MOVIES) 12.mpx else if (clientMode && selectedSection == MainSection.SERIES) 66.mpx"
+assert source.count(old) == 1, f"Expected combined Movies/Series offset exactly once; found {source.count(old)}"
+shell.write_text(source.replace(old, new), encoding="utf-8")
+print("Movies offset 12 mpx; Series offset 66 mpx; poster sizes unchanged.")

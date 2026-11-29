@@ -16,6 +16,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Check permanent signing secrets before compiling
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.INTERFLASH_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.INTERFLASH_KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.INTERFLASH_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.INTERFLASH_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Configure the four permanent Inter Flash signing secrets before building."
+            exit 1
+          fi
       - name: Restore exact native sources
         run: |
           cat native-v057/source.part*.b64 | base64 -d > /tmp/native.tar.xz
@@ -558,7 +570,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
-      - name: Sign installable APK for testing
+      - name: Sign APK with permanent release key
         env:
           KEYSTORE_PASSWORD: ${{ secrets.INTERFLASH_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.INTERFLASH_KEY_PASSWORD }}
@@ -577,14 +589,14 @@ jobs:
             PASS="$KEY_PASSWORD"
             ALIAS="$KEY_ALIAS"
           else
-            echo "::error::Original signing key unavailable; refusing an incompatible update."
+            echo "::error::Permanent signing secrets missing; refusing to create a temporary signing key."
             exit 1
           fi
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
           "$SDK_BUILD_TOOLS/apksigner" sign --ks "$STORE" --ks-key-alias "$ALIAS" --ks-pass "pass:$STORE_PASS" --key-pass "pass:$PASS" --out "$APK_DIR/InterFlashTV-v0.85-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
           "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.85-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
-          grep -Fqi 'Signer #1 certificate SHA-256 digest: e376b0266d19edd25bc67d23084e6c6f21a09af3f42bf8706b6d292c0138190d' /tmp/interflash-signing/verification.txt
+          grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
           "$SDK_BUILD_TOOLS/aapt" dump badging "$APK_DIR/InterFlashTV-v0.85-INSTALABLE.apk" | grep -F "package: name='com.interflash.tv.player' versionCode='85' versionName='0.85'"
           rm -f "$APK"
       - uses: actions/upload-artifact@v4

@@ -16,18 +16,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Check permanent signing secrets before compiling
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.INTERFLASH_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.INTERFLASH_KEY_PASSWORD }}
-          KEYSTORE_BASE64: ${{ secrets.INTERFLASH_KEYSTORE_BASE64 }}
-          KEY_ALIAS: ${{ secrets.INTERFLASH_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
-            echo "::error::Configure the four permanent Inter Flash signing secrets before building."
-            exit 1
-          fi
       - name: Restore exact native sources
         run: |
           cat native-v057/source.part*.b64 | base64 -d > /tmp/native.tar.xz
@@ -570,7 +558,8 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
-      - name: Sign APK with permanent release key
+      - name: Sign APK with permanent release key or prepare offline signing bundle
+        id: signing
         env:
           KEYSTORE_PASSWORD: ${{ secrets.INTERFLASH_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.INTERFLASH_KEY_PASSWORD }}
@@ -581,26 +570,34 @@ jobs:
           APK_DIR="native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release"
           APK=$(find "$APK_DIR" -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$APK"
-          mkdir -p /tmp/interflash-signing
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            STORE=/tmp/interflash-signing/release.jks
-            STORE_PASS="$KEYSTORE_PASSWORD"
-            PASS="$KEY_PASSWORD"
-            ALIAS="$KEY_ALIAS"
-          else
-            echo "::error::Permanent signing secrets missing; refusing to create a temporary signing key."
-            exit 1
-          fi
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/apksigner" sign --ks "$STORE" --ks-key-alias "$ALIAS" --ks-pass "pass:$STORE_PASS" --key-pass "pass:$PASS" --out "$APK_DIR/InterFlashTV-v0.85-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.85-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
-          grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
-          "$SDK_BUILD_TOOLS/aapt" dump badging "$APK_DIR/InterFlashTV-v0.85-INSTALABLE.apk" | grep -F "package: name='com.interflash.tv.player' versionCode='85' versionName='0.85'"
-          rm -f "$APK"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='85' versionName='0.85'"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            mkdir -p /tmp/interflash-offline-signing
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.85-UNSIGNED.apk
+            cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Offline signing bundle prepared; not an installable release."
+          else
+            trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.85-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.85-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.signed == 'true'
         with:
           name: InterFlashTV-v0.85-INSTALABLE-MENU
           path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.85-INSTALABLE.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.signed == 'false'
+        with:
+          name: InterFlashTV-v0.85-OFFLINE-SIGNING-NOT-INSTALLABLE
+          path: /tmp/interflash-offline-signing/
+          if-no-files-found: error
+          retention-days: 2

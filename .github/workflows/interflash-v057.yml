@@ -546,7 +546,9 @@ jobs:
         run: python3 native-v057/interflash-player-stability-v085.py
       - name: Move Movies rows upward without changing poster sizes
         run: python3 native-v057/interflash-v086-movies-up.py
-      - name: Keep focus outline inside selected movie card\n        run: python3 native-v057/interflash-v087-focus-frame.py\n      - name: List available SDK platforms
+      - name: Keep focus outline inside selected movie card
+        run: python3 native-v057/interflash-v087-focus-frame.py
+      - name: List available SDK platforms
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'
       - name: Install Android SDK
         run: |

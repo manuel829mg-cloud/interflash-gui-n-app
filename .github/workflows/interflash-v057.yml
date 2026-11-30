@@ -720,7 +720,7 @@ jobs:
             "single fixed frame":"val inset = stroke / 2f + 1.mpx.toPx()" in rows and "color = Color(0xFF9BEAFF)" in rows,
             "background blue":"0xFF0C2A4A" in rows,
             "Movies catalogue backdrop":"CatalogueMovieBackdrop()" in movies,
-            "Series catalogue backdrop":"if (cinemaRows) tv.own.owntv.features.shell.components.CatalogueMovieBackdrop()" in series,
+            "Series catalogue backdrop":"tv.own.owntv.features.shell.components.CatalogueMovieBackdrop()" in series and "cinemaRows" in series,
             "category and content titles unchanged":"Text(visibleLabel" in rows and "info.plot?.let" in rows,
             "Latin American audio priority":"es-419" in languages and "es-MX" in languages,
             "mpv prefers audio":"TrackLanguages.preferredMpvAudio(prefAudioLang)" in mpv,

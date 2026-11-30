@@ -1,8 +1,8 @@
-name: Inter Flash TV 0.95 - Single elegant fixed selection outline
+name: Inter Flash TV 0.96 - Blue premium and Spanish Latino audio
 on:
   push:
-    branches: ['feature/interflash-tv-v095-single-fixed-outline']
-    paths: ['native-v057/interflash-v095-single-outline.py', '.github/workflows/interflash-v057.yml']
+    branches: ['feature/interflash-tv-v096-blue-and-latino-audio']
+    paths: ['native-v057/interflash-v096-premium-blue-latino.py', '.github/workflows/interflash-v057.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -697,6 +697,43 @@ jobs:
           for name, ok in checks.items(): print(f"{name}: {'PASS' if ok else 'FAIL'}")
           if not all(checks.values()): raise SystemExit("v0.95: cannot release unverified frame")
           PY
+      - name: Apply premium blue theme plus Latin audio and 100 percent app volume
+        run: python3 native-v057/interflash-v096-premium-blue-latino.py
+      - name: Verify v0.96 visual layout and media-language preferences
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("native-source")
+          components=root/"InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features"
+          rows=(components/"shell/components/CinemaCategoryRows.kt").read_text()
+          series=(components/"series/SeriesScreen.kt").read_text()
+          movies=(components/"movies/MoviesScreen.kt").read_text()
+          core=root/"OwnTV_Core-main"
+          languages=(core/"core/src/main/java/tv/own/owntv/core/player/TrackLanguages.kt").read_text()
+          mpv=(core/"player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt").read_text()
+          live=(core/"player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt").read_text()
+          exo=(core/"player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt").read_text()
+          checks={
+            "same poster sizes":".size(if (selected) selectedWidth else fittedWidth, if (selected) 360.mpx else 276.mpx)" in rows,
+            "same row navigation":"var candidateRow = (row + step + totalRows) % totalRows" in rows,
+            "same horizontal wrap":"+ displayCount) % displayCount" in rows,
+            "single fixed frame":"val inset = stroke / 2f + 1.mpx.toPx()" in rows and "color = Color(0xFF9BEAFF)" in rows,
+            "background blue":"0xFF0C2A4A" in rows,
+            "Movies catalogue backdrop":"CatalogueMovieBackdrop()" in movies,
+            "Series catalogue backdrop":"if (cinemaRows) tv.own.owntv.features.shell.components.CatalogueMovieBackdrop()" in series,
+            "category and content titles unchanged":"Text(visibleLabel" in rows and "info.plot?.let" in rows,
+            "Latin American audio priority":"es-419" in languages and "es-MX" in languages,
+            "mpv prefers audio":"TrackLanguages.preferredMpvAudio(prefAudioLang)" in mpv,
+            "Exo VOD audio tracks":"setPreferredAudioLanguages(*tv.own.owntv.core.player.TrackLanguages.preferredAudioLanguages" in exo,
+            "Live audio tracks":"setPreferredAudioLanguages(*tv.own.owntv.core.player.TrackLanguages.preferredAudioLanguages" in live,
+            "VOD volume defaults to 100":"onEach { defaultVolume = 100 }" in mpv,
+            "Live volume defaults to 100":"onEach { defaultVolume = 100 }" in live,
+            "mute respected":"muted -> 0" in live,
+            "manual preference preserved":"applyRememberedPrefs" in live and "applyRememberedPrefs" in mpv,
+          }
+          for name,ok in checks.items():print(f"{name}: {'PASS' if ok else 'FAIL'}")
+          if not all(checks.values()): raise SystemExit("v0.96 source regression guard failed")
+          PY
       - name: List available SDK platforms
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'
       - name: Install Android SDK
@@ -706,8 +743,8 @@ jobs:
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '95'
-          VERSION_NAME: '0.95'
+          VERSION_CODE: '96'
+          VERSION_NAME: '0.96'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -726,31 +763,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='95' versionName='0.95'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='96' versionName='0.96'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.95-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.96-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.95-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.95-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.96-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.96-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v0.95-INSTALABLE-MENU
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.95-INSTALABLE.apk
+          name: InterFlashTV-v0.96-INSTALABLE-MENU
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.96-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v0.95-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v0.96-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2
@@ -758,5 +795,5 @@ jobs:
       - name: Reject unsigned release as non-installable
         if: steps.signing.outputs.signed != 'true'
         run: |
-          echo "::error::No original signing key configured for v0.94. Compilation passed, but the release is UNSIGNED and must not be installed."
+          echo "::error::No original signing key configured for v0.96. Compilation passed, but the release is UNSIGNED and must not be installed."
           exit 1

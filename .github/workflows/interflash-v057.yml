@@ -550,7 +550,7 @@ jobs:
         run: python3 native-v057/interflash-v087-focus-frame.py
       - name: Clip movie selection visuals to card and screen
         run: python3 native-v057/interflash-v088-movie-selection-fix.py
-      - name: Verify catalogue changes are actually applied
+      - name: Apply catalogue navigation against v0.61 source
         run: python3 native-v057/interflash-v089-catalogue-navigation.py
       - name: List available SDK platforms
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'

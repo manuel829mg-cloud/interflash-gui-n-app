@@ -28,8 +28,8 @@ live = core / "player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.k
 
 edit(rows, "listOf(Color(0xFF050B14), Color(0xFF0C1A2B), Color(0xFF060D17))",
      "listOf(Color(0xFF020B18), Color(0xFF0C2A4A), Color(0xFF030D1D))", "premium blue gradient")
-edit(rows, "modifier = Modifier.fillMaxSize(), alpha = 0.50f)",
-     "modifier = Modifier.fillMaxSize(), alpha = 0.20f)", "film reel opacity")
+edit(rows, "modifier = Modifier.fillMaxSize(), alpha = 0.22f)",
+     "modifier = Modifier.fillMaxSize(), alpha = 0.17f)", "film reel opacity")
 edit(rows, "Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f)))",
      "Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.06f)))", "lighter background wash")
 edit(rows, "color = Color(0xFFF8FAFF),",
@@ -37,9 +37,9 @@ edit(rows, "color = Color(0xFFF8FAFF),",
 edit(rows, "Column(Modifier.padding(horizontal = edge).width(1100.mpx)) {",
      "Column(Modifier.padding(horizontal = edge).width(1100.mpx).background(Color(0xBB071D36), RoundedCornerShape(10.mpx)).padding(horizontal = 8.mpx, vertical = 2.mpx)) {",
      "information panel without hiding labels")
-edit(series, "if (!cinemaRows) VodCinematicBackdrop(titleInfo?.backdropUrl ?: titleInfo?.posterUrl, series = true, Modifier.align(Alignment.TopEnd),",
-     "if (cinemaRows) tv.own.owntv.features.shell.components.CatalogueMovieBackdrop()\n                if (!cinemaRows) VodCinematicBackdrop(titleInfo?.backdropUrl ?: titleInfo?.posterUrl, series = true, Modifier.align(Alignment.TopEnd),",
-     "series uses same static blue background as movies")
+# Elegant Series already calls the same CatalogueMovieBackdrop() as Movies.
+# Keep its existing caller intact so we do not draw the background twice.
+assert "tv.own.owntv.features.shell.components.CatalogueMovieBackdrop()" in series.read_text(encoding="utf-8")
 edit(rail, "Modifier.background(Color(0xFF080F1B)).padding(horizontal = 28.mpx)",
      "Modifier.background(Color(0xFF06182D)).padding(horizontal = 28.mpx)", "navy cinematic header")
 edit(vector, 'android:fillColor="#172C45" android:fillAlpha="0.38"',

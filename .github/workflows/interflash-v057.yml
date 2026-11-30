@@ -1,4 +1,4 @@
-name: Inter Flash TV 0.93 - Inspect catalogue layout
+name: Inter Flash TV 0.93 - Fill sparse movie rows
 on:
   push:
     branches: ['feature/interflash-tv-v093-fill-catalogue']
@@ -614,9 +614,90 @@ jobs:
           for label, ok in checks.items(): print(label, "PASS" if ok else "FAIL")
           if not all(checks.values()): raise SystemExit("v0.92 frame clearance verification failed")
           PY
-      - name: Inspect final catalogue code before redesign
+      - name: Fill sparse Movies rows from the real all-movies catalogue
+        run: python3 native-v057/interflash-v093-fill-slots.py
+      - name: Verify real filler posters, working DPAD, and unmodified focus outline
         run: |
-          echo '#### CinemaCategoryRows.kt ####'
-          cat native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt
-          echo '#### Movies category invocation ####'
-          grep -n -B 24 -A 25 'CinemaCategoryRows(' native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/movies/MoviesScreen.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features")
+          rows=(root / "shell/components/CinemaCategoryRows.kt").read_text()
+          movies=(root / "movies/MoviesScreen.kt").read_text()
+          series=(root / "series/SeriesScreen.kt").read_text()
+          required={
+            "movie-only filler enabled": "fillSparseMovieRows = true" in movies,
+            "series unchanged": "fillSparseMovieRows = true" not in series,
+            "all-movie catalogue loaded": "categoryFlow(LiveKey.All)" in rows,
+            "different real titles selected": ".distinctBy(itemId)" in rows,
+            "poster rows fill all available slots": "val shown = minOf(displayCount, capacity)" in rows,
+            "all slots navigate with DPAD": "+ displayCount) % displayCount" in rows,
+            "white frame unchanged": "val inset = thickness / 2f + 7f" in rows,
+            "vertical navigation preserved": "while (candidateRow in rows.indices)" in rows,
+            "unchanged poster dimensions": ".size(if (selected) selectedWidth else fittedWidth, if (selected) 360.mpx else 276.mpx)" in rows,
+          }
+          for name,ok in required.items(): print(name,"PASS" if ok else "FAIL")
+          if not all(required.values()): raise SystemExit("Sparse movie poster verification failed")
+          PY
+      - name: List available SDK platforms
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Compile stable-package update with original VOD player
+        working-directory: native-source/InterFlashTV-OwnTV
+        env:
+          VERSION_CODE: '93'
+          VERSION_NAME: '0.93'
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
+      - name: Sign APK with permanent release key or prepare offline signing bundle
+        id: signing
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.INTERFLASH_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.INTERFLASH_KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.INTERFLASH_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.INTERFLASH_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          APK_DIR="native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release"
+          APK=$(find "$APK_DIR" -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p /tmp/interflash-signing
+          "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='93' versionName='0.93'"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            mkdir -p /tmp/interflash-offline-signing
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.93-UNSIGNED.apk
+            cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Offline signing bundle prepared; not an installable release."
+          else
+            trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.93-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.93-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.signed == 'true'
+        with:
+          name: InterFlashTV-v0.93-INSTALABLE-MENU
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.93-INSTALABLE.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.signed == 'false'
+        with:
+          name: InterFlashTV-v0.93-OFFLINE-SIGNING-NOT-INSTALLABLE
+          path: /tmp/interflash-offline-signing/
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: Reject unsigned release as non-installable
+        if: steps.signing.outputs.signed != 'true'
+        run: |
+          echo "::error::No original signing key configured for v0.93. Compilation passed, but the release is UNSIGNED and must not be installed."
+          exit 1

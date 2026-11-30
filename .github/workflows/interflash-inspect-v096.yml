@@ -1,0 +1,35 @@
+name: Inter Flash TV v096 - Diagnose media audio and catalogue visual
+on:
+  push:
+    branches: ['feature/interflash-tv-v096-blue-and-latino-audio']
+    paths: ['.github/workflows/interflash-inspect-v096.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore source archive
+        run: |
+          cat native-v057/source.part*.b64 | base64 -d > /tmp/native.tar.xz
+          mkdir -p native-source
+          tar -xJf /tmp/native.tar.xz -C native-source
+      - name: Inspect audio selection and player volume
+        run: |
+          echo "### PLAYER PATHS"
+          find native-source -name '*.kt' | grep -Ei 'Player|Audio|Track' | head -75
+          echo "### PLAYERS APIs"
+          rg -n 'ExoPlayer.Builder|ExoPlayer|setVolume\(|\.volume\s*=|audioTrack|AudioTrack|preferredAudioLanguage|AudioLanguages|setPreferredAudio|TrackSelectionParameters|setTrackSelectionParameters' native-source/OwnTV_Core-main native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv | head -180 || true
+          echo "### AUDIO CLASSES"
+          rg -l 'setPreferredAudioLanguage|preferredAudioLanguage|preferredAudioLanguages|audioTracks|AudioTrack|setVolume\(' native-source/OwnTV_Core-main native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv | head -70 || true
+          echo "### AUDIO PLAYER FILES"
+          for f in native-source/OwnTV_Core-main/player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt; do
+            if [ -f "$f" ]; then
+              echo "#### $f"; sed -n '1,245p' "$f"
+            fi
+          done
+          echo "### VISUAL"
+          rg -n 'CatalogueMovieBackdrop|Text\(if \(infoId == activeId|VodMeta\(|info.plot|StageColors.Text|interflash_cinema_background|catalogue' native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/{shell/components/CinemaCategoryRows.kt,movies/MoviesScreen.kt,series/SeriesScreen.kt} | head -90

@@ -49,3 +49,22 @@ jobs:
           find native-source/OwnTV_Core-main -name '*.kt' -path '*main*' -print | xargs grep -l -E 'preferredAudioLanguages|preferredAudioLanguage|audioLanguage|audioLanguages|TrackLanguages' | head -35 || true
           echo "#### Series backdrop"
           grep -nE 'CatalogueMovieBackdrop|VodCinematicBackdrop|cinemaRows|clientCatalogue|StageColors|background' native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/series/SeriesScreen.kt | head -60 || true
+
+      - name: Read precise audio default and track picker code
+        run: |
+          root=native-source/OwnTV_Core-main
+          echo "### LANGUAGES"
+          sed -n '1,165p' "$root/core/src/main/java/tv/own/owntv/core/player/TrackLanguages.kt"
+          echo "### MPV CONFIG"
+          sed -n '980,1015p' "$root/player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt"
+          sed -n '1195,1234p' "$root/player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt"
+          sed -n '2622,2642p' "$root/player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt"
+          echo "### EXO VOD"
+          sed -n '698,730p' "$root/player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt"
+          sed -n '905,963p' "$root/player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt"
+          echo "### LIVE"
+          sed -n '255,290p' "$root/player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt"
+          sed -n '343,401p' "$root/player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt"
+          sed -n '1666,1687p' "$root/player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt"
+          echo "### SETTINGS"
+          sed -n '55,85p' "$root/player-core/src/main/java/tv/own/owntv/player/PlaybackSettings.kt"

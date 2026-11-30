@@ -44,7 +44,7 @@ once("            val boundedTarget = targetIndex.coerceIn(0, (rowCount - 1).coe
             val targetItem = if (boundedTarget < rowCount) titles[startIndex + boundedTarget]
                 else moreMovies.getOrNull(boundedTarget - rowCount)""", "focus targets include real suggestions")
 once("""                Text(if (cleanMovieCards && '|' in category.label) category.label.substringBefore('|').trim().lowercase().replaceFirstChar { it.titlecase() } else category.label, style = stageText(if (cleanMovieCards) 29 else 25, 700), color = StageColors.Text,""", """                val originalLabel = if (cleanMovieCards && '|' in category.label) category.label.substringBefore('|').trim().lowercase().replaceFirstChar { it.titlecase() } else category.label
-                val visibleLabel = if (moreMovies.isNotEmpty()) originalLabel + " · " + stringResource(tv.own.owntv.R.string.if_movies_more) else originalLabel
+                val visibleLabel = if (moreMovies.isNotEmpty()) originalLabel + stringResource(tv.own.owntv.R.string.if_movies_more_separator) + stringResource(tv.own.owntv.R.string.if_movies_more) else originalLabel
                 Text(visibleLabel, style = stageText(if (cleanMovieCards) 29 else 25, 700), color = StageColors.Text,""", "honest mixed-category label")
 once("                    val shown = minOf(rowCount, capacity)", "                    val shown = minOf(displayCount, capacity)", "fill visible poster slots")
 once("                            val sourceIndex = (selectedIndex + index) % rowCount\n                            val item = titles[startIndex + sourceIndex] ?: continue", """                            val sourceIndex = (selectedIndex + index) % displayCount
@@ -73,7 +73,7 @@ for locale in ("values", "values-es"):
     xml = res.read_text(encoding="utf-8")
     assert xml.count("</resources>") == 1
     assert 'name="if_movies_more"' not in xml
-    res.write_text(xml.replace("</resources>", '    <string name="if_movies_more">Más películas</string>\n</resources>'), encoding="utf-8")
+    res.write_text(xml.replace("</resources>", '    <string name="if_movies_more">Más películas</string>\n    <string name="if_movies_more_separator"> · </string>\n</resources>'), encoding="utf-8")
 
 print("v0.93: sparse Movies rows gain clickable, focusable real All-catalogue posters.")
 print("Movie white outline, existing DPAD navigation, Series and selected-folder filtering preserved.")

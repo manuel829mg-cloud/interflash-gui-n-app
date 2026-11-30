@@ -107,6 +107,21 @@ assert "muted -> 0" in files[live]
 assert "applyRememberedPrefs" in files[mpv] and "applyRememberedPrefs" in files[live]
 assert files[exo].count("setPreferredAudioLanguages(*tv.own.owntv.core.player.TrackLanguages.preferredAudioLanguages") == 2
 for p, content in files.items(): p.write_text(content, encoding="utf-8")
+
+# The localization inventory scans string literals even in engine-only ISO
+# audio language codes; mark the new source-code language tags as technical.
+# None of these values is displayed to a customer.
+import subprocess
+core_module = root / "OwnTV_Core-main"
+checker = "tools/i18n/check_hardcoded_strings.py"
+for technical in ("es-419", "es-MX", "es-US", "es-CO", "es-AR", "es-CL",
+                  "es-PE", "es-DO", "es", "spa", ","):
+    subprocess.run([
+        "python3", checker, "classify-safe", "--path",
+        "core/src/main/java/tv/own/owntv/core/player/TrackLanguages.kt",
+        "--text", technical, "--category", "technical"
+    ], cwd=core_module, check=True)
+subprocess.run(["python3", checker, "verify", "--bootstrap"], cwd=core_module, check=True)
 print("v0.96: blue premium design applied to Movies and Series, geometry unchanged.")
 print("v0.96: app audio starts at 100 percent, never alters the TV hardware volume.")
 print("v0.96: prefer existing Latin Spanish tracks in VOD and live; preserve manual audio picks.")

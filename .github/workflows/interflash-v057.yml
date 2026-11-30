@@ -1,8 +1,8 @@
-name: Inter Flash TV 0.89 - Movie selection
+name: Inter Flash TV 0.90 - Navigation verification
 on:
   push:
-    branches: ['feature/interflash-tv-v089-catalogue-navigation']
-    paths: ['native-v057/interflash-v088-movie-selection-fix.py', '.github/workflows/interflash-v057.yml']
+    branches: ['feature/interflash-tv-v090-real-navigation']
+    paths: ['native-v057/interflash-v090-navigation-verify.py', '.github/workflows/interflash-v057.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -552,6 +552,31 @@ jobs:
         run: python3 native-v057/interflash-v088-movie-selection-fix.py
       - name: Apply catalogue navigation against v0.61 source
         run: python3 native-v057/interflash-v089-catalogue-navigation.py
+      - name: Preserve the previous compiled catalogue source for verification
+        run: cp native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt /tmp/catalogue-before-v090.kt
+      - name: Apply v0.90 deterministic remote navigation
+        run: python3 native-v057/interflash-v090-navigation-verify.py
+      - name: Verify the v0.90 fix actually changed native source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          before = Path("/tmp/catalogue-before-v090.kt").read_text()
+          after = path.read_text()
+          checks = {
+              "source changed": before != after,
+              "down-key row scroll": "columnState.scrollToItem(nextRow)" in after,
+              "target row visibility": "columnState.layoutInfo.visibleItemsInfo.any { it.index == nextRow }" in after,
+              "last row safe padding": "contentPadding = PaddingValues(top = 0.mpx, bottom = 56.mpx)" in after,
+              "focus border retained": "drawRoundRect(" in after,
+              "movie clip retained": "Modifier.clipToBounds()" in after,
+              "automatic selected-row scrolling": "columnState.scrollToItem(row)" in after,
+          }
+          for label, passed in checks.items():
+              print(f"{label}: {'PASS' if passed else 'FAIL'}")
+          if not all(checks.values()):
+              raise SystemExit("v0.90 source verification failed: do not distribute")
+          PY
       - name: List available SDK platforms
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'
       - name: Install Android SDK
@@ -561,8 +586,8 @@ jobs:
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '89'
-          VERSION_NAME: '0.89'
+          VERSION_CODE: '90'
+          VERSION_NAME: '0.90'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -581,31 +606,37 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='89' versionName='0.89'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='90' versionName='0.90'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.89-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.90-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.89-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.89-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.90-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.90-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v0.89-INSTALABLE-MENU
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.89-INSTALABLE.apk
+          name: InterFlashTV-v0.90-INSTALABLE-MENU
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.90-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v0.89-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v0.90-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2
+
+      - name: Reject unsigned release as non-installable
+        if: steps.signing.outputs.signed != 'true'
+        run: |
+          echo "::error::No original signing key configured for v0.90. Compilation passed, but the release is UNSIGNED and must not be installed."
+          exit 1

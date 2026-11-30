@@ -1,8 +1,8 @@
-name: Inter Flash TV 0.92 - Movie focus frame fully visible
+name: Inter Flash TV 0.93 - Inspect catalogue layout
 on:
   push:
-    branches: ['feature/interflash-tv-v092-movie-frame-clearance']
-    paths: ['native-v057/interflash-v092-movie-frame-clearance.py', '.github/workflows/interflash-v057.yml']
+    branches: ['feature/interflash-tv-v093-fill-catalogue']
+    paths: ['native-v057/interflash-v093-fill-slots.py', '.github/workflows/interflash-v057.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -614,66 +614,9 @@ jobs:
           for label, ok in checks.items(): print(label, "PASS" if ok else "FAIL")
           if not all(checks.values()): raise SystemExit("v0.92 frame clearance verification failed")
           PY
-      - name: List available SDK platforms
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'
-      - name: Install Android SDK
+      - name: Inspect final catalogue code before redesign
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.0" "build-tools;36.0.0"
-      - name: Compile stable-package update with original VOD player
-        working-directory: native-source/InterFlashTV-OwnTV
-        env:
-          VERSION_CODE: '92'
-          VERSION_NAME: '0.92'
-        run: |
-          chmod +x gradlew
-          ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
-      - name: Sign APK with permanent release key or prepare offline signing bundle
-        id: signing
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.INTERFLASH_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.INTERFLASH_KEY_PASSWORD }}
-          KEYSTORE_BASE64: ${{ secrets.INTERFLASH_KEYSTORE_BASE64 }}
-          KEY_ALIAS: ${{ secrets.INTERFLASH_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          APK_DIR="native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release"
-          APK=$(find "$APK_DIR" -maxdepth 1 -name '*.apk' -print -quit)
-          test -n "$APK"
-          SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          mkdir -p /tmp/interflash-signing
-          "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='92' versionName='0.92'"
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
-            mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.92-UNSIGNED.apk
-            cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Offline signing bundle prepared; not an installable release."
-          else
-            trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.92-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.92-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
-            grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/upload-artifact@v4
-        if: steps.signing.outputs.signed == 'true'
-        with:
-          name: InterFlashTV-v0.92-INSTALABLE-MENU
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.92-INSTALABLE.apk
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: steps.signing.outputs.signed == 'false'
-        with:
-          name: InterFlashTV-v0.92-OFFLINE-SIGNING-NOT-INSTALLABLE
-          path: /tmp/interflash-offline-signing/
-          if-no-files-found: error
-          retention-days: 2
-
-      - name: Reject unsigned release as non-installable
-        if: steps.signing.outputs.signed != 'true'
-        run: |
-          echo "::error::No original signing key configured for v0.92. Compilation passed, but the release is UNSIGNED and must not be installed."
-          exit 1
+          echo '#### CinemaCategoryRows.kt ####'
+          cat native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt
+          echo '#### Movies category invocation ####'
+          grep -n -B 24 -A 25 'CinemaCategoryRows(' native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/movies/MoviesScreen.kt

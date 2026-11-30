@@ -22,9 +22,9 @@ jobs:
           echo "### PLAYER PATHS"
           find native-source -name '*.kt' | grep -Ei 'Player|Audio|Track' | head -75
           echo "### PLAYERS APIs"
-          rg -n 'ExoPlayer.Builder|ExoPlayer|setVolume\(|\.volume\s*=|audioTrack|AudioTrack|preferredAudioLanguage|AudioLanguages|setPreferredAudio|TrackSelectionParameters|setTrackSelectionParameters' native-source/OwnTV_Core-main native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv | head -180 || true
+          grep -RInE 'setVolume\(|\.volume\s*=|preferredAudioLanguage|AudioLanguages|setPreferredAudio|TrackSelectionParameters|TrackLanguages|alang|aid|volume' native-source/OwnTV_Core-main/player-core/src/main/java/tv/own/owntv/player native-source/OwnTV_Core-main/core/src/main/java/tv/own/owntv/core/player | head -210 || true
           echo "### AUDIO CLASSES"
-          rg -l 'setPreferredAudioLanguage|preferredAudioLanguage|preferredAudioLanguages|audioTracks|AudioTrack|setVolume\(' native-source/OwnTV_Core-main native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv | head -70 || true
+          grep -RIlE 'setPreferredAudioLanguage|preferredAudioLanguage|preferredAudioLanguages|audioTracks|AudioTrack|setVolume\(|TrackLanguages' native-source/OwnTV_Core-main/player-core/src/main/java native-source/OwnTV_Core-main/core/src/main/java | head -90 || true
           echo "### AUDIO PLAYER FILES"
           for f in native-source/OwnTV_Core-main/player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt; do
             if [ -f "$f" ]; then
@@ -32,4 +32,20 @@ jobs:
             fi
           done
           echo "### VISUAL"
-          rg -n 'CatalogueMovieBackdrop|Text\(if \(infoId == activeId|VodMeta\(|info.plot|StageColors.Text|interflash_cinema_background|catalogue' native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/{shell/components/CinemaCategoryRows.kt,movies/MoviesScreen.kt,series/SeriesScreen.kt} | head -90
+          grep -nE 'CatalogueMovieBackdrop|Text\(if \(infoId == activeId|VodMeta\(|info.plot|StageColors.Text|interflash_cinema_background|catalogue' native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/{shell/components/CinemaCategoryRows.kt,movies/MoviesScreen.kt,series/SeriesScreen.kt} | head -90
+
+      - name: Print focused audio language and volume code
+        run: |
+          for f in \
+            native-source/OwnTV_Core-main/core/src/main/java/tv/own/owntv/core/player/TrackLanguages.kt \
+            native-source/OwnTV_Core-main/player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt \
+            native-source/OwnTV_Core-main/player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt; do
+            if [ -f "$f" ]; then
+              echo "#### $f  relevant audio lines"
+              grep -nE 'volume|Volume|alang|aid|audio|Audio|TrackLanguages|setOptionString|MPVLib' "$f" | grep -E 'volume|Volume|alang|aid|language|Language|setOptionString|audio-track' | head -125 || true
+            fi
+          done
+          echo "#### Core audio preference source"
+          find native-source/OwnTV_Core-main -name '*.kt' -path '*main*' -print | xargs grep -l -E 'preferredAudioLanguages|preferredAudioLanguage|audioLanguage|audioLanguages|TrackLanguages' | head -35 || true
+          echo "#### Series backdrop"
+          grep -nE 'CatalogueMovieBackdrop|VodCinematicBackdrop|cinemaRows|clientCatalogue|StageColors|background' native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/series/SeriesScreen.kt | head -60 || true

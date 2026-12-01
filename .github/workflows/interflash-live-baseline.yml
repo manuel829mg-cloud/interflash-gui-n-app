@@ -1,0 +1,35 @@
+name: Inter Flash TV 0.96 - Live playback baseline diagnostics
+on:
+  push:
+    branches: ['test/interflash-tv-v096-live-stability']
+    paths: ['.github/workflows/interflash-live-baseline.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact 0.96 source
+        run: |
+          cat native-v057/source.part*.b64 | base64 -d > /tmp/native.tar.xz
+          mkdir native-source
+          tar -xJf /tmp/native.tar.xz -C native-source
+          python3 native-v057/interflash-player-stability-v085.py
+      - name: Record existing buffer and reconnect configuration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("native-source/OwnTV_Core-main/player-core/src/main/java/tv/own/owntv/player")
+          names = ("LivePreviewEngine.kt", "OwnTVPlayer.kt", "PlaybackSettings.kt")
+          pattern = re.compile(r"DefaultLoadControl|setBufferDurationsMs|bufferForPlayback|bufferForPlaybackAfterRebuffer|MIN_BUFFER|MAX_BUFFER|MAX_LIVE_RECONNECTS|LIVE_RECONNECT_DELAY_MS|HARD_REFUSAL_MAX_RETRIES|STATE_BUFFERING|onPlayerError|LoadErrorHandlingPolicy|setLiveTargetOffsetMs|(?:cache-secs|demuxer-readahead-secs|cache-pause)")
+          for name in names:
+              p = root / name
+              assert p.is_file(), p
+              print("###", name)
+              for number, line in enumerate(p.read_text().splitlines(), 1):
+                  if pattern.search(line):
+                      print(f"{number}: {line.strip()}")
+          PY

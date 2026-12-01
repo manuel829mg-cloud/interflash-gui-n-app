@@ -1,0 +1,38 @@
+name: Inter Flash TV 0.96 - Audio player source audit
+on:
+  push:
+    branches: ['feature/interflash-tv-v096-audio-latino']
+    paths: ['.github/workflows/interflash-v096-audio-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore native source and find audio and volume entrypoints
+        run: |
+          cat native-v057/source.part*.b64 | base64 -d > /tmp/native.tar.xz
+          mkdir native-source
+          tar -xJf /tmp/native.tar.xz -C native-source
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path('native-source')
+          terms=re.compile(r'preferredAudioLanguage|preferredAudioLanguages|setPreferredAudio|audioTrack|audioLanguage|setVolume|\.volume\b|volume\s*=|AudioAttributes|TrackSelectionParameters|AudioTrack|language\s*=', re.I)
+          target=sorted([p for p in root.rglob('*.kt') if ('/player' in str(p).lower() or '/features/settings' in str(p).lower() or 'OwnTVShell' in str(p) or '/features/movies/' in str(p) or '/features/series/' in str(p))])
+          lines_printed=0
+          print('AUDIT_BEGIN',len(target))
+          for p in target:
+              lines=p.read_text(encoding='utf-8',errors='replace').splitlines()
+              found=[i for i,x in enumerate(lines) if terms.search(x)]
+              if not found:continue
+              print('\nFILE:',p, 'matches:',len(found))
+              for i in found[:15]:
+                  print(f'  {i+1:04d}: {lines[i][:240]}')
+                  lines_printed+=1
+                  if lines_printed>240:break
+              if lines_printed>240:break
+          print('AUDIT_DONE',lines_printed)
+          PY

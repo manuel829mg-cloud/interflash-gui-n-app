@@ -28,10 +28,10 @@ s = replace(s, "            fun requester(index: Int) = rowRequester(row, index)
                     focusCallback(leadItem)
                 }
             }
-            Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().heightIn(min = if (cleanMovieCards) 900.mpx else 0.mpx)) {
                 if (cleanMovieCards && displayCount > 1) {
                     val motion = remember(selectedIndex) { androidx.compose.animation.core.Animatable(1f) }
-                    LaunchedEffect(selectedIndex) { motion.animateTo(0f, androidx.compose.animation.core.tween(420)) }
+                    LaunchedEffect(selectedIndex) { motion.animateTo(0f, androidx.compose.animation.core.tween(780)) }
                     BoxWithConstraints(Modifier.matchParentSize().clipToBounds()) {
                         val tileWidth = maxWidth / 14
                         val tileHeight = maxHeight / 5
@@ -48,13 +48,16 @@ s = replace(s, "            fun requester(index: Int) = rowRequester(row, index)
                                 AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(tileWidth * 0.87f, tileHeight * 0.94f)
                                         .graphicsLayer {
-                                            val progress = motion.value
-                                            translationX = tileWidth.toPx() * (lane + 0.06f + progress * 0.7f)
-                                            translationY = tileHeight.toPx() * (band + progress * 0.35f)
-                                            scaleX = 1f - distance * 0.19f
+                                            val delay = (lane % 7) * 0.035f + band * 0.04f
+                                            val progress = (1f - ((1f - motion.value - delay) / 0.65f)).coerceIn(0f, 1f)
+                                            val eased = progress * progress * (3f - 2f * progress)
+                                            translationX = tileWidth.toPx() * (lane + 0.06f + eased * 0.72f)
+                                            translationY = tileHeight.toPx() * (band + eased * 0.28f)
+                                            scaleX = (0.83f - distance * 0.15f) * (1f - eased * 0.22f)
                                             scaleY = scaleX
-                                            rotationY = (lane - 6.5f) * 2.8f
-                                            alpha = 0.76f - distance * 0.17f
+                                            cameraDistance = 18f * density
+                                            rotationY = (lane - 6.5f) * 3.6f + eased * 24f
+                                            alpha = (0.22f - distance * 0.07f) * (1f - eased * 0.22f)
                                         }.clip(RoundedCornerShape(5.mpx)))
                             }
                         }
@@ -104,7 +107,8 @@ s = replace(s, "onError = { useOriginal = true }, modifier = Modifier.fillMaxSiz
                                                 } else Modifier
                                             ))""")
 assert s.count("fun requester(index: Int) = rowRequester(row, index)") == 1
-assert ".focusRequester(requester(index))" in s
+s = s.replace(".focusRequester(requester(index))", ".focusRequester(rowRequester(row, index))")
+assert ".focusRequester(rowRequester(row, index))" in s
 p.write_text(s)
 
 p = features / "movies/MoviesScreen.kt"

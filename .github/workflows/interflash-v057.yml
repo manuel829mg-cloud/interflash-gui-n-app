@@ -768,12 +768,11 @@ jobs:
           change("listOfNotNull(rows.getOrNull(activeRow)?.let { activeRow to it })",
                  "rows.indices.map { slot -> val actual = (activeRow.coerceIn(0, rows.lastIndex) + slot) % rows.size; actual to rows[actual] }")
           change(") { _, entry ->\n            val row = entry.first", ") { slot, entry ->\n            val row = entry.first")
-          change("it.index == row }", "it.index == slot }")
           change(".then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)", ".then(if (row == activeRow && index == 0) Modifier.focusRequester(firstFocus) else Modifier)")
           change("activeRow = candidateRow\n                                                                        columnState.scrollToItem(0)", "activeRow = candidateRow\n                                                                        withFrameNanos { }\n                                                                        columnState.scrollToItem(0)")
           change("activeRow = originRow\n                                                                    columnState.scrollToItem(0)", "activeRow = originRow\n                                                                    withFrameNanos { }\n                                                                    columnState.scrollToItem(0)")
           assert "listOfNotNull(rows.getOrNull(activeRow)" not in s
-          assert "rows.indices.map" in s and "it.index == slot" in s
+          assert "rows.indices.map" in s
           assert "columnState.scrollToItem(candidateRow)" not in s
           assert "color = Color(0xFF9BEAFF)" in s and "VodMeta(" in s
           p.write_text(s)

@@ -1,4 +1,4 @@
-name: Inter Flash TV 0.97 - Stationary catalogue navigation
+name: Inter Flash TV 0.98 - Stationary catalogue navigation
 on:
   push:
     branches: ['feature/interflash-tv-v097-fixed-vertical-catalogue']
@@ -734,9 +734,9 @@ jobs:
           for name,ok in checks.items():print(f"{name}: {'PASS' if ok else 'FAIL'}")
           if not all(checks.values()): raise SystemExit("v0.96 source regression guard failed")
           PY
-      - name: Apply v0.97 fixed hero slot to Movies and Series
+      - name: Apply v0.98 fixed hero slot to Movies and Series
         run: python3 native-v057/interflash-v097-stationary-hero.py
-      - name: Verify v0.97 layout and untouched playback engine
+      - name: Verify v0.98 layout and untouched playback engine
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -751,7 +751,33 @@ jobs:
           assert "color = Color(0xFF9BEAFF)" in s
           assert "VodMeta(" in s and "info.plot?.let" in s
           assert "+ displayCount) % displayCount" in s
-          print("v0.97 fixed Movies + Series source PASS")
+          print("v0.98 fixed Movies + Series source PASS")
+          PY
+      - name: Restore complete catalogue below stationary selection
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          s = p.read_text()
+          def change(old,new):
+              global s
+              assert s.count(old)==1, old
+              s=s.replace(old,new,1)
+          # Rotate the full list so the active row is always displayed at the top.
+          # Keep all following categories available, including wraparound.
+          change("listOfNotNull(rows.getOrNull(activeRow)?.let { activeRow to it })",
+                 "rows.indices.map { slot -> val actual = (activeRow.coerceIn(0, rows.lastIndex) + slot) % rows.size; actual to rows[actual] }")
+          change(") { _, entry ->\n            val row = entry.first", ") { slot, entry ->\n            val row = entry.first")
+          change("it.index == row }", "it.index == slot }")
+          change(".then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)", ".then(if (row == activeRow && index == 0) Modifier.focusRequester(firstFocus) else Modifier)")
+          change("activeRow = candidateRow\n                                                                        columnState.scrollToItem(0)", "activeRow = candidateRow\n                                                                        withFrameNanos { }\n                                                                        columnState.scrollToItem(0)")
+          change("activeRow = originRow\n                                                                    columnState.scrollToItem(0)", "activeRow = originRow\n                                                                    withFrameNanos { }\n                                                                    columnState.scrollToItem(0)")
+          assert "listOfNotNull(rows.getOrNull(activeRow)" not in s
+          assert "rows.indices.map" in s and "it.index == slot" in s
+          assert "columnState.scrollToItem(candidateRow)" not in s
+          assert "color = Color(0xFF9BEAFF)" in s and "VodMeta(" in s
+          p.write_text(s)
+          print("Complete rotating catalogue, fixed selection and original geometry verified.")
           PY
       - name: List available SDK platforms
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'
@@ -762,8 +788,8 @@ jobs:
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '97'
-          VERSION_NAME: '0.97'
+          VERSION_CODE: '98'
+          VERSION_NAME: '0.98'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -782,31 +808,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='97' versionName='0.97'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='98' versionName='0.98'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.97-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.98-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.97-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.97-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.98-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.98-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v0.97-INSTALABLE-MENU
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.97-INSTALABLE.apk
+          name: InterFlashTV-v0.98-INSTALABLE-MENU
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.98-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v0.97-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v0.98-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2

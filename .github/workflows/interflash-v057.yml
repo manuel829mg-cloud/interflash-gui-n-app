@@ -1,4 +1,4 @@
-name: Inter Flash TV 1.00 - Premium catalogue details
+name: Inter Flash TV 1.01 - Premium catalogue details
 on:
   push:
     branches: ['feature/interflash-tv-v098-premium-catalogue']
@@ -926,6 +926,63 @@ jobs:
           assert "depthMotion.animateTo" in s and "rotationY = 32f" in s
           print("Left catalogue action, category film label, and depth artwork applied.")
           PY
+      - name: Refine cinematic layout and bundle authentic brand artwork
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, urllib.parse, subprocess, re
+          root=Path("native-source/InterFlashTV-OwnTV/app/src/main")
+          p=root/"java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt"
+          s=p.read_text()
+          def once(old,new):
+              global s
+              assert s.count(old)==1,(old,s.count(old))
+              s=s.replace(old,new,1)
+          # Remove the indistinct full-screen movie image; retain the navy base.
+          start=s.index("androidx.compose.animation.Crossfade(targetState = url")
+          end=s.index("Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))",start)
+          s=s[:start]+s[end:]
+          once(".background(Color(0xD0071D36), RoundedCornerShape(18.mpx))", "")
+          # Make the lower ring larger, clearer and independent of the detail panel.
+          once("Box(Modifier.fillMaxWidth().padding(horizontal = edge).clipToBounds())", "Box(Modifier.fillMaxWidth().padding(horizontal = edge).height(380.mpx).clipToBounds())")
+          once("Row(Modifier.matchParentSize().graphicsLayer { alpha = 0.24f }", "Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(250.mpx).graphicsLayer { alpha = 0.90f }")
+          once("Modifier.size(120.mpx, 180.mpx).graphicsLayer", "Modifier.size(170.mpx, 240.mpx).graphicsLayer")
+          once("rotationY = 32f + progress * 24f", "val angle = (depth - 4) * 14f\n                                                        rotationY = angle + progress * 42f")
+          once("translationX = progress * 80.mpx.toPx()", "translationX = progress * 130.mpx.toPx()\n                                                        translationY = kotlin.math.abs(depth - 4) * 9.mpx.toPx()")
+          once("scaleX = 0.86f - progress * 0.17f", "scaleX = 1f - kotlin.math.abs(depth - 4) * 0.075f - progress * 0.12f")
+          # Allow the full paged title list in the one visible carousel, not twelve-title blocks.
+          s=s.replace("(titles.itemCount - startIndex).coerceIn(0, 12)", "(titles.itemCount - startIndex).coerceAtLeast(0)")
+          # Give the catalogue action its own elegant visible styling.
+          once("modifier = Modifier.focusRequester(lowerCatalogueFocus).onPreviewKeyEvent", "modifier = Modifier.background(Color(0xFF123C60), RoundedCornerShape(16.mpx)).padding(8.mpx).focusRequester(lowerCatalogueFocus).onPreviewKeyEvent")
+          # Rasterize original logos from the respective brand artwork files.
+          drawable=root/"res/drawable-nodpi"
+          drawable.mkdir(parents=True,exist_ok=True)
+          logos=[("netflix","Netflix_2015_logo.svg"),("disney","Disney_Plus_logo.svg"),("prime","Prime_Video_logo_(2024).svg"),("hbo","HBO_logo.svg")]
+          for key, name in logos:
+              h=hashlib.md5(name.encode()).hexdigest()
+              url="https://upload.wikimedia.org/wikipedia/commons/"+h[0]+"/"+h[:2]+"/"+urllib.parse.quote(name)
+              temp=Path("/tmp")/("interflash-"+key+".svg")
+              subprocess.run(["curl","-fSL","--max-time","45","--retry","2","-A","InterFlashTV/1.01 (Android catalogue artwork)",url,"-o",str(temp)],check=True)
+              subprocess.run(["rsvg-convert","-w","480","-o",str(drawable/("if_brand_"+key+".png")),str(temp)],check=True)
+          old=re.compile(r'Text\(stringResource\(tv\.own\.owntv\.R\.string\.if_cinema_brand_watermark\),[\s\S]*?modifier = Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = 42\.mpx\)\)')
+          new="""Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 120.mpx, vertical = 18.mpx),
+                      horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                      for (logo in listOf(tv.own.owntv.R.drawable.if_brand_netflix,
+                          tv.own.owntv.R.drawable.if_brand_disney, tv.own.owntv.R.drawable.if_brand_prime, tv.own.owntv.R.drawable.if_brand_hbo)) {
+                          androidx.compose.foundation.Image(painter = androidx.compose.ui.res.painterResource(logo),
+                              contentDescription = null, contentScale = ContentScale.Fit,
+                              modifier = Modifier.size(180.mpx, 60.mpx), alpha = 0.30f)
+                      }
+                  }"""
+          s,n=old.subn(new,s)
+          assert n==1
+          p.write_text(s)
+          assert "Crossfade(targetState = url" not in s and "Color(0xD0071D36)" not in s
+          assert "lowerCatalogueFocus.requestFocus()" in s and "if_brand_netflix" in s
+          print("Original brand images, larger depth carousel, clean titles and catalogue action applied.")
+          PY
       - name: Verify technical animation labels and localization
         working-directory: native-source/InterFlashTV-OwnTV
         run: |
@@ -940,8 +997,8 @@ jobs:
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '100'
-          VERSION_NAME: '1.00'
+          VERSION_CODE: '101'
+          VERSION_NAME: '1.01'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -960,31 +1017,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='100' versionName='1.00'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='101' versionName='1.01'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.00-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.01-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.00-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.00-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.01-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.01-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v1.00-INSTALABLE-MENU
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.00-INSTALABLE.apk
+          name: InterFlashTV-v1.01-INSTALABLE-MENU
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.01-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v1.00-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v1.01-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2

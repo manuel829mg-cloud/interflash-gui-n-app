@@ -1,4 +1,4 @@
-name: Inter Flash TV 0.99 - Premium catalogue details
+name: Inter Flash TV 1.00 - Premium catalogue details
 on:
   push:
     branches: ['feature/interflash-tv-v098-premium-catalogue']
@@ -852,6 +852,78 @@ jobs:
               f.write_text(f.read_text().replace("Explorar catálogo","Ver catálogo"))
           print("Single-row catalogue and lower action applied; player unchanged.")
           PY
+      - name: Apply subtle service names and depth carousel in Movies and Series
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("native-source/InterFlashTV-OwnTV/app/src/main")
+          p=root/"java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt"
+          s=p.read_text()
+          def once(old,new):
+              global s
+              assert s.count(old)==1,(old,s.count(old))
+              s=s.replace(old,new,1)
+          once("import androidx.compose.ui.graphics.FilterQuality", "import androidx.compose.ui.graphics.FilterQuality\nimport androidx.compose.ui.graphics.graphicsLayer")
+          # Move the existing accessible action, retaining its exact focus and callback.
+          start=s.index("                                if (cleanMovieCards) {\n                                    tv.own.owntv.ui.stage.StageTool(")
+          end=s.index("\n                            }",start)
+          button=s[start:end]
+          s=s[:start]+s[end:]
+          panel="                                Column(Modifier.weight(1f).background(Color(0xE6071D36),"
+          assert s.count(panel)==1
+          s=s.replace(panel,button+"\n"+panel)
+          once("Color(0xE6071D36), RoundedCornerShape(18.mpx)", "Color(0xD0071D36), RoundedCornerShape(18.mpx)")
+          # Place the actual next catalogue covers behind the detail/action row.
+          # The upper hero and its focus bounds are never transformed.
+          old="Row(Modifier.fillMaxWidth().padding(horizontal = edge), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(24.mpx)) {"
+          new="""Box(Modifier.fillMaxWidth().padding(horizontal = edge).clipToBounds()) {
+                                if (cleanMovieCards && displayCount > 1) {
+                                    val depthMotion = remember(selectedIndex) { androidx.compose.animation.core.Animatable(1f) }
+                                    LaunchedEffect(selectedIndex) {
+                                        depthMotion.animateTo(0f, androidx.compose.animation.core.tween(340))
+                                    }
+                                    Row(Modifier.matchParentSize().graphicsLayer { alpha = 0.24f },
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        for (depth in 1..minOf(7, displayCount - 1)) {
+                                            val next = (selectedIndex + depth) % displayCount
+                                            val entry = if (next < rowCount) titles.peek(startIndex + next) else moreMovies.getOrNull(next - rowCount)
+                                            val art = entry?.let(poster)
+                                            if (art != null) {
+                                                AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.size(120.mpx, 180.mpx).graphicsLayer {
+                                                        val progress = depthMotion.value
+                                                        rotationY = 32f + progress * 24f
+                                                        translationX = progress * 80.mpx.toPx()
+                                                        scaleX = 0.86f - progress * 0.17f
+                                                        scaleY = scaleX
+                                                    }.clip(RoundedCornerShape(8.mpx)))
+                                            }
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(24.mpx)) {"""
+          once(old,new)
+          # Close the newly introduced Box just after the lower panel Row.
+          start=s.index("info.plot?.let")
+          end=s.index("}",start)+1
+          for _ in range(3): end=s.index("}",end)+1
+          s=s[:end]+"\n                            }"+s[end:]
+          once("Text(visibleLabel, style = stageText(if (cleanMovieCards) 29 else 25, 700), color = StageColors.Text,", "Text(if (cleanMovieCards) stringResource(tv.own.owntv.R.string.if_cinema_category_icon, visibleLabel) else visibleLabel, style = stageText(if (cleanMovieCards) 33 else 25, 700), color = if (cleanMovieCards) Color(0xFF9BEAFF) else StageColors.Text,")
+          once("        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))", """        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+                  Text(stringResource(tv.own.owntv.R.string.if_cinema_brand_watermark),
+                      style = stageText(38, 700), color = Color.White.copy(alpha = 0.17f),
+                      modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 42.mpx))""")
+          p.write_text(s)
+          for locale in ("values","values-es"):
+              f=root/"res"/locale/"strings_interflash_movie_design.xml"
+              t=f.read_text()
+              f.write_text(t.replace("</resources>", '    <string name="if_cinema_category_icon">🎬  %1$s</string>\n    <string name="if_cinema_brand_watermark">NETFLIX     ·     Disney+     ·     Prime Video     ·     HBO</string>\n</resources>'))
+          assert s.index("modifier = Modifier.focusRequester(lowerCatalogueFocus)") < s.index("Column(Modifier.weight(1f).background(Color(0xD0071D36)")
+          assert "rows.take(1)" in s and "lowerCatalogueFocus.requestFocus()" in s
+          assert "depthMotion.animateTo" in s and "rotationY = 32f" in s
+          print("Left catalogue action, category film label, and depth artwork applied.")
+          PY
       - name: Verify technical animation labels and localization
         working-directory: native-source/InterFlashTV-OwnTV
         run: |
@@ -866,8 +938,8 @@ jobs:
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '99'
-          VERSION_NAME: '0.99'
+          VERSION_CODE: '100'
+          VERSION_NAME: '1.00'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -886,31 +958,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='99' versionName='0.99'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='100' versionName='1.00'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.99-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.00-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.99-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.99-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.00-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.00-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v0.99-INSTALABLE-MENU
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.99-INSTALABLE.apk
+          name: InterFlashTV-v1.00-INSTALABLE-MENU
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.00-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v0.99-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v1.00-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2

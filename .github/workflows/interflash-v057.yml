@@ -912,7 +912,7 @@ jobs:
           for _ in range(3): end=s.index("}",end)+1
           s=s[:end]+"\n                            }"+s[end:]
           once("Text(visibleLabel, style = stageText(if (cleanMovieCards) 29 else 25, 700), color = StageColors.Text,", "Text(if (cleanMovieCards) stringResource(tv.own.owntv.R.string.if_cinema_category_icon, visibleLabel) else visibleLabel, style = stageText(if (cleanMovieCards) 33 else 25, 700), color = if (cleanMovieCards) Color(0xFF9BEAFF) else StageColors.Text,")
-          once("        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))", """        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+          once("Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))", """        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
                   Text(stringResource(tv.own.owntv.R.string.if_cinema_brand_watermark),
                       style = stageText(38, 700), color = Color.White.copy(alpha = 0.17f),
                       modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 42.mpx))""")

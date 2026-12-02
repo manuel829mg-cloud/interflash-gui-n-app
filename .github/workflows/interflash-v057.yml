@@ -1,4 +1,4 @@
-name: Inter Flash TV 0.98 - Premium catalogue details
+name: Inter Flash TV 0.99 - Premium catalogue details
 on:
   push:
     branches: ['feature/interflash-tv-v098-premium-catalogue']
@@ -779,6 +779,79 @@ jobs:
           rows.write_text(s[:start] + chunk + s[end:])
           print("Premium catalogue label and focusable action; detail panel expanded; original cover and playback setup retained.")
           PY
+      - name: Apply fixed single-row catalogue with lower action and cinematic artwork
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("native-source/InterFlashTV-OwnTV/app/src/main")
+          features = root / "java/tv/own/owntv/features"
+          p = features / "shell/components/CinemaCategoryRows.kt"
+          s = p.read_text()
+          def once(old,new):
+              global s
+              assert s.count(old)==1, (old,s.count(old))
+              s=s.replace(old,new,1)
+          once("    val scope = rememberCoroutineScope()\n", "    val scope = rememberCoroutineScope()\n    val lowerCatalogueFocus = remember { FocusRequester() }\n")
+          once("itemsIndexed(rows, key = { row, category -> category.item.key.toString() + row })", "itemsIndexed(if (cleanMovieCards) rows.take(1) else rows, key = { row, category -> category.item.key.toString() + row })")
+          once("        modifier = modifier,\n        contentPadding = PaddingValues(top = 0.mpx, bottom = 56.mpx),", "        modifier = modifier,\n        userScrollEnabled = !cleanMovieCards,\n        contentPadding = PaddingValues(top = 0.mpx, bottom = 56.mpx),")
+          once("if (event.key == Key.DirectionUp && row == 0) {", "if (cleanMovieCards && event.key == Key.DirectionDown) {\n                                                        runCatching { lowerCatalogueFocus.requestFocus() }\n                                                    } else if (event.key == Key.DirectionUp && row == 0) {")
+          once("Column(Modifier.padding(horizontal = edge).width(1100.mpx).background(Color(0xE6071D36), RoundedCornerShape(18.mpx)).padding(horizontal = 20.mpx, vertical = 12.mpx)) {", """Row(Modifier.fillMaxWidth().padding(horizontal = edge), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(24.mpx)) {
+                                Column(Modifier.weight(1f).background(Color(0xE6071D36), RoundedCornerShape(18.mpx)).padding(horizontal = 20.mpx, vertical = 12.mpx)) {""")
+          # Close the detail Column, append a separate action on the right, close the Row.
+          start=s.index("info.plot?.let")
+          end=s.index("}",start)+1
+          end=s.index("}",end)+1
+          end=s.index("}",end)+1
+          s=s[:end]+"""
+                                if (cleanMovieCards) {
+                                    tv.own.owntv.ui.stage.StageTool(
+                                        text = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.if_movies_catalog),
+                                        icon = OwnTVIcon.LIST,
+                                        boxed = true,
+                                        modifier = Modifier.focusRequester(lowerCatalogueFocus).onPreviewKeyEvent { e ->
+                                            e.type == KeyEventType.KeyDown && when (e.key) {
+                                                Key.DirectionUp -> runCatching { firstFocus.requestFocus() }.getOrDefault(false)
+                                                Key.DirectionDown -> true
+                                                else -> false
+                                            }
+                                        },
+                                        onClick = onCategories,
+                                    )
+                                }
+                            }"""+s[end:]
+          # Keep the selected row stationary while the artwork crossfades behind it.
+          once("internal fun CatalogueMovieBackdrop() {", "internal fun CatalogueMovieBackdrop(url: String? = null) {")
+          once("        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.06f)))", """        androidx.compose.animation.Crossfade(targetState = url, label = "catalogueArtwork") { artwork ->
+                    if (!artwork.isNullOrBlank()) {
+                        AsyncImage(model = artwork, contentDescription = null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(), alpha = 0.32f)
+                    }
+                }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))""")
+          # Remove technical animation label from string-literal localization inventory by using an empty label.
+          s=s.replace('label = "catalogueArtwork"', 'label = ""')
+          assert "rows.take(1)" in s and "lowerCatalogueFocus.requestFocus()" in s
+          p.write_text(s)
+          for section, filename in [("movies","MoviesScreen.kt"),("series","SeriesScreen.kt")]:
+              f=features / section / filename
+              t=f.read_text()
+              assert t.count("CatalogueMovieBackdrop()")==1
+              f.write_text(t.replace("CatalogueMovieBackdrop()", "CatalogueMovieBackdrop(titleInfo?.backdropUrl ?: titleInfo?.posterUrl)"))
+          shell=features / "shell/OwnTVShell.kt"
+          t=shell.read_text()
+          start=t.index("                clientCatalogue = {")
+          end=t.index("                nowPlaying = nowPlayingRail,",start)
+          shell.write_text(t[:start]+t[end:])
+          rail=features / "shell/components/StageRail.kt"
+          t=rail.read_text()
+          old="                Spacer(Modifier.weight(1f))\n                clientCatalogue?.invoke()"
+          assert t.count(old)==1
+          rail.write_text(t.replace(old,"                Spacer(Modifier.weight(1f))"))
+          for locale in ("values","values-es"):
+              f=root / "res" / locale / "strings_interflash_movie_design.xml"
+              f.write_text(f.read_text().replace("Explorar catálogo","Ver catálogo"))
+          print("Single-row catalogue and lower action applied; player unchanged.")
+          PY
       - name: List available SDK platforms
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'
       - name: Install Android SDK
@@ -788,8 +861,8 @@ jobs:
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '98'
-          VERSION_NAME: '0.98'
+          VERSION_CODE: '99'
+          VERSION_NAME: '0.99'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -808,31 +881,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='98' versionName='0.98'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='99' versionName='0.99'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.98-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v0.99-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.98-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.98-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v0.99-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v0.99-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v0.98-INSTALABLE-MENU
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.98-INSTALABLE.apk
+          name: InterFlashTV-v0.99-INSTALABLE-MENU
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v0.99-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v0.98-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v0.99-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2

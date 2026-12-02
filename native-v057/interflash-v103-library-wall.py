@@ -13,7 +13,8 @@ s = p.read_text()
 s = replace(s, "    fillSparseMovieRows: Boolean = false,",
     "    fillSparseMovieRows: Boolean = false,\n    fallbackInfo: ((T) -> VodTitleInfo)? = null,")
 s = replace(s, "            fun requester(index: Int) = rowRequester(row, index)\n            Column {",
-    """            val leadItem = if (selectedIndex < rowCount) titles.peek(startIndex + selectedIndex)
+    """            fun requester(index: Int) = rowRequester(row, index)
+            val leadItem = if (selectedIndex < rowCount) titles.peek(startIndex + selectedIndex)
                 else moreMovies.getOrNull(selectedIndex - rowCount)
             val leadId = leadItem?.let(itemId)
             val leadInfo = if (fallbackInfo != null && leadItem != null) {
@@ -102,6 +103,8 @@ s = replace(s, "onError = { useOriginal = true }, modifier = Modifier.fillMaxSiz
                                                     }
                                                 } else Modifier
                                             ))""")
+assert s.count("fun requester(index: Int) = rowRequester(row, index)") == 1
+assert ".focusRequester(requester(index))" in s
 p.write_text(s)
 
 p = features / "movies/MoviesScreen.kt"

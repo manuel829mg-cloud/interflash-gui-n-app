@@ -865,13 +865,15 @@ jobs:
               s=s.replace(old,new,1)
           once("import androidx.compose.ui.graphics.FilterQuality", "import androidx.compose.ui.graphics.FilterQuality\nimport androidx.compose.ui.graphics.graphicsLayer")
           # Move the existing accessible action, retaining its exact focus and callback.
-          start=s.index("                                if (cleanMovieCards) {\n                                    tv.own.owntv.ui.stage.StageTool(")
-          end=s.index("\n                            }",start)
-          button=s[start:end]
-          s=s[:start]+s[end:]
-          panel="                                Column(Modifier.weight(1f).background(Color(0xE6071D36),"
+          import re
+          pattern=r"(?m)^[ \t]*if \(cleanMovieCards\) \{\n[ \t]*tv\.own\.owntv\.ui\.stage\.StageTool\([\s\S]*?onClick = onCategories,\s*\)\s*\}"
+          hits=list(re.finditer(pattern,s))
+          assert len(hits)==1,("catalogue action",len(hits))
+          button=hits[0].group()
+          s=s[:hits[0].start()]+s[hits[0].end():]
+          panel="Column(Modifier.weight(1f).background(Color(0xE6071D36),"
           assert s.count(panel)==1
-          s=s.replace(panel,button+"\n"+panel)
+          s=s.replace(panel,button.strip()+"\n"+panel)
           once("Color(0xE6071D36), RoundedCornerShape(18.mpx)", "Color(0xD0071D36), RoundedCornerShape(18.mpx)")
           # Place the actual next catalogue covers behind the detail/action row.
           # The upper hero and its focus bounds are never transformed.

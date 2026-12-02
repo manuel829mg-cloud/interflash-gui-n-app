@@ -852,6 +852,11 @@ jobs:
               f.write_text(f.read_text().replace("Explorar catálogo","Ver catálogo"))
           print("Single-row catalogue and lower action applied; player unchanged.")
           PY
+      - name: Verify technical animation labels and localization
+        working-directory: native-source/InterFlashTV-OwnTV
+        run: |
+          python3 tools/i18n/check_hardcoded_strings.py classify-safe --path app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt --text '' --category empty
+          python3 tools/i18n/check_hardcoded_strings.py verify --bootstrap
       - name: List available SDK platforms
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'
       - name: Install Android SDK

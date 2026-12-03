@@ -10,6 +10,7 @@ def replace(s, old, new):
 
 p = features / "shell/components/CinemaCategoryRows.kt"
 s = p.read_text()
+s = replace(s, "import kotlinx.coroutines.flow.Flow", "import kotlinx.coroutines.flow.Flow\nimport kotlinx.coroutines.flow.collect")
 s = replace(s, "    fillSparseMovieRows: Boolean = false,",
     "    fillSparseMovieRows: Boolean = false,\n    fallbackInfo: ((T) -> VodTitleInfo)? = null,")
 s = replace(s, "            fun requester(index: Int) = rowRequester(row, index)\n            Column {",
@@ -28,36 +29,51 @@ s = replace(s, "            fun requester(index: Int) = rowRequester(row, index)
                     focusCallback(leadItem)
                 }
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = if (cleanMovieCards) 900.mpx else 0.mpx)) {
+            Box(Modifier.fillMaxWidth().heightIn(min = if (cleanMovieCards) 980.mpx else 0.mpx)) {
                 if (cleanMovieCards && displayCount > 1) {
-                    val motion = remember(selectedIndex) { androidx.compose.animation.core.Animatable(1f) }
-                    LaunchedEffect(selectedIndex) { motion.animateTo(0f, androidx.compose.animation.core.tween(780)) }
+                    // The background owns independent row positions; only one row animates at a time.
+                    // collect (not collectLatest) finishes the current cascade before accepting a newer target.
+                    val wallIndices = remember(displayCount) { List(5) { mutableIntStateOf(selectedIndex) } }
+                    val wallMotion = remember(displayCount) { List(5) { androidx.compose.animation.core.Animatable(0f) } }
+                    LaunchedEffect(displayCount) {
+                        snapshotFlow { selectedIndex }.collect { target ->
+                            for (band in 0 until 5) {
+                                val oldIndex = wallIndices[band].intValue
+                                if (oldIndex == target) continue
+                                val forward = (target - oldIndex + displayCount) % displayCount
+                                val direction = if (forward <= displayCount / 2) -1f else 1f
+                                wallMotion[band].snapTo(0f)
+                                wallMotion[band].animateTo(direction, androidx.compose.animation.core.tween(240))
+                                wallIndices[band].intValue = target
+                                wallMotion[band].snapTo(0f)
+                            }
+                        }
+                    }
                     BoxWithConstraints(Modifier.matchParentSize().clipToBounds()) {
                         val tileWidth = maxWidth / 14
                         val tileHeight = maxHeight / 5
                         val slots = minOf(70, displayCount - 1)
                         for (depth in slots downTo 1) {
-                            val next = (selectedIndex + depth) % displayCount
+                            val band = (depth - 1) / 14
+                            val lane = (depth - 1) % 14
+                            val next = (wallIndices[band].intValue + depth) % displayCount
                             val entry = if (next < rowCount) titles[startIndex + next] else moreMovies.getOrNull(next - rowCount)
                             val art = entry?.let(poster)
                             if (art != null) {
-                                val band = (depth - 1) / 14
-                                val lane = (depth - 1) % 14
-                                val distance = band / 4f
+                                val distance = (4 - band) / 4f
                                 val request = ImageRequest.Builder(context).data(art).size(160, 240).build()
                                 AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(tileWidth * 0.87f, tileHeight * 0.94f)
+                                    modifier = Modifier.size(tileWidth * 0.98f, tileHeight * 0.98f)
                                         .graphicsLayer {
-                                            val delay = (lane % 7) * 0.035f + band * 0.04f
-                                            val progress = (1f - ((1f - motion.value - delay) / 0.65f)).coerceIn(0f, 1f)
-                                            val eased = progress * progress * (3f - 2f * progress)
-                                            translationX = tileWidth.toPx() * (lane + 0.06f + eased * 0.72f)
-                                            translationY = tileHeight.toPx() * (band + eased * 0.28f)
-                                            scaleX = (0.83f - distance * 0.15f) * (1f - eased * 0.22f)
+                                            val offset = wallMotion[band].value
+                                            val travel = kotlin.math.abs(offset)
+                                            translationX = tileWidth.toPx() * (lane + offset)
+                                            translationY = tileHeight.toPx() * (band - travel * 0.07f)
+                                            scaleX = (0.92f - distance * 0.24f) * (1f - travel * 0.08f)
                                             scaleY = scaleX
-                                            cameraDistance = 18f * density
-                                            rotationY = (lane - 6.5f) * 3.6f + eased * 24f
-                                            alpha = (0.22f - distance * 0.07f) * (1f - eased * 0.22f)
+                                            cameraDistance = 24f * density
+                                            rotationY = (lane - 6.5f) * 3.2f + offset * 12f
+                                            alpha = (0.15f - distance * 0.07f)
                                         }.clip(RoundedCornerShape(5.mpx)))
                             }
                         }
@@ -75,8 +91,9 @@ s = replace(s, """                        if (infoId == activeId && info != null
     """                        if (leadInfo != null) {
                             VodMeta(listOfNotNull(leadInfo.year?.toString(), leadInfo.genres.takeIf { it.isNotEmpty() }?.joinToString(), leadInfo.runtimeSecs?.let { vodRuntime(it) }), leadInfo.rating, leadInfo.tags, 20)
                             leadInfo.plot?.let""")
-s = replace(s, "Column(Modifier.weight(1f).padding(horizontal = 20.mpx, vertical = 12.mpx)) {",
-    "Column(Modifier.weight(1f).background(Color(0xD9071D36), RoundedCornerShape(14.mpx)).padding(horizontal = 20.mpx, vertical = 12.mpx)) {")
+# Keep the detail panel transparent (no blue strip behind the title or description).
+assert "Column(Modifier.weight(1f).padding(horizontal = 20.mpx, vertical = 12.mpx)) {" in s
+s = replace(s, "style = stageText(30, 700), color = StageColors.Text,", "style = stageText(30, 700), color = Color.White,")
 s = replace(s, """            }
         }
     }
@@ -109,6 +126,8 @@ s = replace(s, "onError = { useOriginal = true }, modifier = Modifier.fillMaxSiz
 assert s.count("fun requester(index: Int) = rowRequester(row, index)") == 1
 s = s.replace(".focusRequester(requester(index))", ".focusRequester(rowRequester(row, index))")
 assert ".focusRequester(rowRequester(row, index))" in s
+assert "Color(0xD9071D36)" not in s
+assert "wallIndices[band].intValue = target" in s and "wallMotion[band].animateTo(direction" in s
 p.write_text(s)
 
 p = features / "movies/MoviesScreen.kt"

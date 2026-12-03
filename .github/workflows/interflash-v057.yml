@@ -1,4 +1,4 @@
-name: Inter Flash TV 1.06 - Subtle parallax and clean cinema background
+name: Inter Flash TV 1.07 - Distant background and foreground poster arrival
 on:
   push:
     branches: ['feature/interflash-tv-v098-premium-catalogue']
@@ -987,7 +987,7 @@ jobs:
         run: python3 native-v057/interflash-v102-full-carousel.py
       - name: Apply dense library wall, movie information and preferred categories
         run: python3 native-v057/interflash-v103-library-wall.py
-      - name: Apply subtle background-only parallax and clean gradient
+      - name: Apply stationary distant poster wall and foreground depth arrival
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -997,30 +997,16 @@ jobs:
               global s
               assert s.count(old) == 1, (old, s.count(old))
               s = s.replace(old, new, 1)
-          if "import kotlinx.coroutines.flow.collectLatest\n" not in s:
-              once("import kotlinx.coroutines.flow.collect\n", "import kotlinx.coroutines.flow.collect\nimport kotlinx.coroutines.flow.collectLatest\n")
           start=s.index("                    // The background owns independent row positions")
           end=s.index("                    BoxWithConstraints(", start)
-          s=s[:start]+'''                    // Keep the wallpaper independent from the focused row.
+          s=s[:start]+'''                    // A stationary distant wall: navigation only animates the focused artwork.
                               val wallAnchor = remember(displayCount) { selectedIndex }
-                              val wallMotion = remember(displayCount) { androidx.compose.animation.core.Animatable(0f) }
-                              LaunchedEffect(displayCount) {
-                                  var previous = selectedIndex
-                                  snapshotFlow { selectedIndex }.collectLatest { target ->
-                                      if (target != previous) {
-                                          val forward = (target - previous + displayCount) % displayCount
-                                          val direction = if (forward <= displayCount / 2) -1f else 1f
-                                          previous = target
-                                          wallMotion.animateTo(direction * 0.16f, androidx.compose.animation.core.tween(320))
-                                          wallMotion.animateTo(0f, androidx.compose.animation.core.tween(520))
-                                      }
-                                  }
-                              }
           ''' + s[end:]
           once("wallIndices[band].intValue + depth", "wallAnchor + depth")
-          once("val offset = wallMotion[band].value", "val offset = wallMotion.value * (0.35f + band * 0.16f)")
+          once("val offset = wallMotion[band].value", "val offset = 0f")
           once("translationY = tileHeight.toPx() * (band - travel * 0.07f)", "translationY = tileHeight.toPx() * band")
-          once("scaleX = (0.92f - distance * 0.24f) * (1f - travel * 0.08f)", "scaleX = 0.92f - distance * 0.24f")
+          once("scaleX = (0.92f - distance * 0.24f) * (1f - travel * 0.08f)", "scaleX = 0.68f - distance * 0.20f")
+          once("alpha = (0.15f - distance * 0.07f)", "alpha = 0.12f - distance * 0.05f")
           once("rotationY = (lane - 6.5f) * 3.2f + offset * 12f", "rotationY = (lane - 6.5f) * 1.4f")
           once("listOf(Color(0xFF020B18), Color(0xFF0C2A4A), Color(0xFF030D1D))", "listOf(Color(0xFF061326), Color(0xFF10243A), Color(0xFF000000))")
           import re
@@ -1028,7 +1014,16 @@ jobs:
           s,n=re.subn(pattern,"",s)
           assert n==1, n
           assert "R.drawable.interflash_cinema_background" not in s
-          assert "if_brand_netflix" in s and "wallMotion.animateTo" in s and "lowerCatalogueFocus" in s
+          # Keep the existing fixed card layout, animating only the artwork inside it.
+          once("Animatable(0.72f)", "Animatable(0.25f)")
+          once("arrival.animateTo(1f, androidx.compose.animation.core.tween(420))", "arrival.animateTo(1f, androidx.compose.animation.core.tween(650))")
+          once("translationX = (1f - arrival.value) * 110.mpx.toPx()", """translationX = (1f - arrival.value) * 190.mpx.toPx()
+                                                        translationY = (1f - arrival.value) * 75.mpx.toPx()
+                                                        cameraDistance = 24f * density
+                                                        rotationY = (1f - arrival.value) * 30f""")
+          once("alpha = arrival.value", "alpha = (arrival.value * 1.2f).coerceAtMost(1f)")
+          assert "if_brand_netflix" in s and "wallMotion.animateTo" not in s and "lowerCatalogueFocus" in s
+          assert "wallAnchor + depth" in s and "Animatable(0.25f)" in s
           p.write_text(s)
           PY
       - name: Verify technical animation labels and localization
@@ -1048,8 +1043,8 @@ jobs:
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '106'
-          VERSION_NAME: '1.06'
+          VERSION_CODE: '107'
+          VERSION_NAME: '1.07'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -1068,31 +1063,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='106' versionName='1.06'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='107' versionName='1.07'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.06-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.07-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.06-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.06-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.07-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.07-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v1.06-INSTALABLE-MENU
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.06-INSTALABLE.apk
+          name: InterFlashTV-v1.07-INSTALABLE-MENU
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.07-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v1.06-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v1.07-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2

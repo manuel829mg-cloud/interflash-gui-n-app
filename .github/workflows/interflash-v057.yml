@@ -1019,7 +1019,7 @@ jobs:
           once("arrival.animateTo(1f, androidx.compose.animation.core.tween(420))", "arrival.animateTo(1f, androidx.compose.animation.core.tween(650))")
           once("translationX = (1f - arrival.value) * 110.mpx.toPx()", """translationX = (1f - arrival.value) * 190.mpx.toPx()
                                                         translationY = (1f - arrival.value) * 75.mpx.toPx()
-                                                        cameraDistance = 24f * density
+                                                        cameraDistance = 24f * this.density
                                                         rotationY = (1f - arrival.value) * 30f""")
           once("alpha = arrival.value", "alpha = (arrival.value * 1.2f).coerceAtMost(1f)")
           assert "if_brand_netflix" in s and "wallMotion.animateTo" not in s and "lowerCatalogueFocus" in s

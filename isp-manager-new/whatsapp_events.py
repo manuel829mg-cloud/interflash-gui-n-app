@@ -257,8 +257,8 @@ def setup(app):
                 with app.app_context():
                     if 8 <= datetime.now().hour < 20:
                         promise_reminders()
-                        from zone_whatsapp_reminders import process
-                        process()
+                    from zone_whatsapp_reminders import process
+                    process()
                     # This scheduler owns its Dominican-time sending window.
                     from suspended_whatsapp_reminders import process as suspended_process
                     suspended_process()

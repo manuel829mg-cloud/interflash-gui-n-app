@@ -141,6 +141,6 @@ def setup(app):
     try:
         c.execute('DROP TRIGGER IF EXISTS whatsapp_new_invoice_pdf')
         c.execute("""UPDATE whatsapp_outbox SET status='CANCELADO',error='Aviso previo al pago desactivado; la factura se envía al pagar'
-            WHERE status='PENDIENTE' AND (template_code='INVOICE' OR template_code='ZONE_REMINDER' OR template_code LIKE 'INVOICE_PDF:%' OR template_code LIKE 'INVOICE_PDF_DUE:%')""")
+            WHERE status='PENDIENTE' AND (template_code='INVOICE' OR template_code LIKE 'INVOICE_PDF:%' OR template_code LIKE 'INVOICE_PDF_DUE:%')""")
         c.commit()
     finally: c.close()

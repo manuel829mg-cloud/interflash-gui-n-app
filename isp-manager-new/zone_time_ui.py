@@ -213,7 +213,7 @@ def zones_page():
         f'<td>{r["invoice_days_before"]} días antes</td>'
         f'<td>{r["cut_days_after"]} días después</td>'
         f'<td><span class="time-pill">{esc(_time12(r["cut_time"]))}</span></td>'
-        f'<td>{("El día de vencimiento · " + _time12(r["whatsapp_reminder_start_time"]) + "–" + _time12(r["whatsapp_reminder_end_time"])) if r["whatsapp_reminder_enabled"] else "Desactivado"}</td>'
+        f'<td>{("Vencimiento 3 p. m. · Día 3 9 a. m. · Día 5 10 a. m." if r["billing_day"] == 30 else "El día de vencimiento · " + _time12(r["whatsapp_reminder_start_time"]) + "–" + _time12(r["whatsapp_reminder_end_time"])) if r["whatsapp_reminder_enabled"] else "Desactivado"}</td>'
         f'<td><div class="zone-actions">'
         f'<a class="edit-btn" href="/zones/{r["id"]}/summary">Resumen e historial</a>'
         f'<a class="edit-btn" href="{url_for("zones_page", edit=r["id"])}#zone-form">✎&nbsp; Editar</a>'
@@ -328,7 +328,7 @@ def zones_page():
           <div class="field-group"><label for="cut-days">Corte días después *</label><input id="cut-days" class="field" type="number" name="cut_days_after" value="{form_cut_days}" min="0"></div>
           <div class="field-group"><label for="cut-time">Hora de corte *</label><select id="cut-time" class="field" name="cut_time">{time_options}</select></div>
           <div class="field-group" style="grid-column:1/-1"><label for="suspend-invoice-count">Suspender servicio</label><select id="suspend-invoice-count" class="field" name="suspend_invoice_count">{suspend_options}</select><p class="muted">Aplica a todos los clientes de esta zona. Cuenta facturas vencidas con saldo pendiente y respeta los días y la hora de corte desde la factura que completa esa cantidad. Las promesas vigentes aplazan el corte.</p></div>
-          <div class="field-group" style="grid-column:1/-1"><label><input type="checkbox" name="whatsapp_reminder_enabled" value="1" {reminder_checked}> Recordatorio por WhatsApp</label><p class="muted">Avisa únicamente a clientes con pagos pendientes. Requiere avisos automáticos de WhatsApp activos. Se envía el día de vencimiento dentro del horario de esta zona, hora dominicana.</p></div>
+          <div class="field-group" style="grid-column:1/-1"><label><input type="checkbox" name="whatsapp_reminder_enabled" value="1" {reminder_checked}> Recordatorio por WhatsApp</label><p class="muted">Avisa únicamente a clientes con pagos pendientes. Requiere avisos automáticos de WhatsApp activos. Zonas con vencimiento día 30: vencimiento a las 3 p. m., día 3 a las 9 a. m., día 5 a las 10 a. m. Otras zonas usan el horario seleccionado. Hora dominicana.</p></div>
           <div class="field-group"><label for="reminder-start">Recordatorios desde</label><input id="reminder-start" class="field" type="time" name="whatsapp_reminder_start_time" value="{esc(form_reminder_start)}" min="08:00" max="19:55" step="300" required></div>
           <div class="field-group"><label for="reminder-end">Recordatorios hasta</label><input id="reminder-end" class="field" type="time" name="whatsapp_reminder_end_time" value="{esc(form_reminder_end)}" min="08:05" max="20:00" step="300" required></div>
           <section id="zone-calendar" style="grid-column:1/-1;padding:16px;border:1px solid #30445e;border-radius:12px;background:#101e31" aria-live="polite">
@@ -386,11 +386,11 @@ def zones_page():
           const start=document.getElementById('reminder-start').value;
           const end=document.getElementById('reminder-end').value;
           function hour12(value){{const p=(value||'10:00').split(':').map(Number);const h=p[0]%12||12;return h+':'+String(p[1]).padStart(2,'0')+(p[0]<12?' a. m.':' p. m.')}}
-          document.getElementById('preview-whatsapp').textContent=reminder.checked?fmt.format(due)+' · '+hour12(start)+'–'+hour12(end):'Desactivado';
+          document.getElementById('preview-whatsapp').textContent=reminder.checked?(day===30?fmt.format(due)+' · 3:00 p. m. / día 3 · 9:00 a. m. / día 5 · 10:00 a. m.':fmt.format(due)+' · '+hour12(start)+'–'+hour12(end)):'Desactivado';
           const count=Number(document.getElementById('suspend-invoice-count').value);
           const time=document.getElementById('cut-time').selectedOptions[0].textContent;
           document.getElementById('preview-cut').textContent=count===1?fmt.format(cut)+' · '+time:'Al acumular '+count+' facturas vencidas con saldo';
-          document.getElementById('preview-note').textContent='Vista previa de la programación, hora dominicana. Los recordatorios se envían sólo dentro del horario seleccionado. No confirma facturas generadas ni mensajes enviados. '+(count===1?'El corte aplica si queda saldo pendiente y no hay promesa vigente.':'La fecha de corte depende de la factura que complete esa cantidad; se respetan el plazo y las promesas vigentes.');
+          document.getElementById('preview-note').textContent='Vista previa de la programación, hora dominicana. No confirma facturas generadas ni mensajes enviados. '+(count===1?'El corte aplica si queda saldo pendiente y no hay promesa vigente.':'La fecha de corte depende de la factura que complete esa cantidad; se respetan el plazo y las promesas vigentes.');
         }}
         ids.forEach(id=>document.getElementById(id).addEventListener('input',updateCalendar));
         reminder.addEventListener('change',updateCalendar);updateCalendar();

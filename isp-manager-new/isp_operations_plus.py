@@ -286,6 +286,7 @@ def customers_plus():
         map_icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>'
         map_btn = f'<a class="ico" title="Ver ubicación en el mapa" aria-label="Ver ubicación de {esc(r["name"])}" href="{esc(map_url)}" target="_blank" rel="noopener noreferrer">{map_icon}</a>' if map_url else f'<a class="ico" title="Agregar ubicación" aria-label="Agregar ubicación de {esc(r["name"])}" href="{url_for("customer_location",id=r["id"])}">{map_icon}</a>'
         promise_btn = f'''<a class="ico debt-promise" title="Promesa de pago" aria-label="Promesa de pago para {esc(r['name'])}" href="{url_for('promise_new',customer_id=r['id'])}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12 4-4 4 2 3-2 5 1 4 4-5 5-3-1-2 2-3-2-2 1-5-6Z"/><path d="m10 10 3 3 4 2M7 13l3 3M12 8l-2 3"/></svg></a>''' if service_suspended else ''
+        collect_btn = f'''<a class="ico debt-pay" title="Cobrar" aria-label="Cobrar a {esc(r['name'])}" href="{url_for('customer_collect',id=r['id'])}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 6c-2-2-9-2-9 2 0 5 9 2 9 7 0 4-7 5-10 2"/></svg></a>'''
         row_class = 'overdue-row' if overdue else ''
         if overdue_filter:
             # Acciones compactas de cobranza, según la referencia visual.
@@ -293,7 +294,7 @@ def customers_plus():
             {wa_btn}
             <a class="ico debt-promise" title="Promesa de pago" aria-label="Promesa de pago para {esc(r['name'])}" href="{url_for('promise_new',customer_id=r['id'])}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12 4-4 4 2 3-2 5 1 4 4-5 5-3-1-2 2-3-2-2 1-5-6Z"/><path d="m10 10 3 3 4 2M7 13l3 3M12 8l-2 3"/></svg></a>
             <a class="ico debt-edit" title="Editar cliente" aria-label="Editar {esc(r['name'])}" href="{url_for('customer_edit',id=r['id'])}">{icon_edit}</a>
-            <a class="ico debt-pay" title="Cobrar" aria-label="Cobrar a {esc(r['name'])}" href="{url_for('customer_collect',id=r['id'])}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 6c-2-2-9-2-9 2 0 5 9 2 9 7 0 4-7 5-10 2"/></svg></a>'''
+            {collect_btn}'''
         else:
             actions_html = f'''<a class="ico invoice-create" title="Generar factura" aria-label="Generar factura para {esc(r['name'])}" href="{url_for('invoices',customer_id=r['id'])}#nueva-factura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 15h8M12 11v8"/></svg></a>
 
@@ -303,7 +304,8 @@ def customers_plus():
             {promise_btn}
             <a class="ico" title="Editar" href="{url_for('customer_edit',id=r['id'])}">{icon_edit}</a>
             <form method="post" action="{url_for('customer_service_action',id=r['id'],action=service_action)}"><button class="ico {service_cls}" style="{service_style}" title="{service_label}" aria-label="{service_label}" onclick="return confirm('¿{service_title} este cliente?')">{service_icon}</button></form>
-            <form method="post" action="{url_for('customer_service_action',id=r['id'],action='DELETE')}"><button class="ico danger" title="Eliminar" onclick="return confirm('¿Enviar este cliente a la papelera y eliminar su PPPoE del MikroTik?')">{icon_trash}</button></form>'''
+            <form method="post" action="{url_for('customer_service_action',id=r['id'],action='DELETE')}"><button class="ico danger" title="Eliminar" onclick="return confirm('¿Enviar este cliente a la papelera y eliminar su PPPoE del MikroTik?')">{icon_trash}</button></form>
+            {collect_btn}'''
         trs.append(f'''<tr class="{row_class}" data-client-search="{esc(searchable)}"{'' if visible else ' hidden'}>
           <td class="c-code"><span>{esc(r['code'] or '#'+str(r['id']))}</span></td>
           <td class="c-client"><b>{esc(r['name'])}</b><br><span class="muted">{' · '.join(client_extra)}</span></td>
@@ -313,7 +315,7 @@ def customers_plus():
           <td class="c-due"><span class="{'danger-text' if overdue else ''}">{esc(due)}</span>{'<br><small class="danger-text">VENCIDO</small>' if overdue else ''}</td>
           <td class="c-debt"><b class="{'danger-text' if debt>0 else 'good-text'}">RD${debt:,.0f}</b></td>
           <td class="c-pay">{esc((r['last_payment'] or '-')[:10])}</td>
-          <td class="c-actions"><div class="icon-actions">{actions_html}          </div></td>
+          <td class="c-actions"><div class="icon-actions{'' if overdue_filter else ' general-actions'}">{actions_html}          </div></td>
         </tr>''')
 
     css='''<style>
@@ -365,6 +367,7 @@ def customers_plus():
       body .clients-panel .clients-table .c-code span,body .clients-panel .clients-table .c-due,body .clients-panel .clients-table .c-pay{white-space:nowrap;overflow-wrap:normal}
       body .clients-panel .clients-table .icon-actions{width:100%;max-width:206px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;align-items:center}
       body .clients-panel .clients-table .icon-actions>*{min-width:0;max-width:26px}
+      body .clients-panel .clients-table .icon-actions.general-actions{max-width:258px;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(24px,1fr))}
       body .clients-panel .clients-table .icon-actions form{width:100%;display:block}
       body .clients-panel .clients-table .ico{width:100%;max-width:26px;min-width:0;height:30px;padding:0}
       body .clients-panel .clients-table .ico svg{max-width:100%}

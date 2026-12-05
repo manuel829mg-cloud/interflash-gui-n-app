@@ -99,3 +99,12 @@ s = s.replace(marker, '''        val provider by produceState<org.json.JSONObjec
 ''' + marker, 1)
 s = s.replace("details = buildMovieDetails(movie, cache, metadataMode.tmdbWins),", "details = sheetDetails,", 1)
 movies.write_text(s)
+
+# Register new provider field names and delimiters with the app's localization checker.
+import subprocess
+app = main.parents[2]
+for token in ["null", "duration_secs", "plot", "description", "overview", "releasedate",
+              "release_date", "year", "genre", "genres", "cast", "actors", ",", "/"]:
+    subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
+                    "--path", str(movies.relative_to(app)), "--text", token,
+                    "--category", "json"], cwd=app, check=True)

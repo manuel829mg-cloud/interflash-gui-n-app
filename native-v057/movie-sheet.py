@@ -38,3 +38,64 @@ for locale, title in [("values", "Watch now"), ("values-es", "Ver ahora")]:
     (main / "res" / locale / "strings_movie_sheet.xml").write_text(
         f'<resources><string name="interflash_watch_now">{title}</string></resources>\n'
     )
+
+core = Path("native-source/OwnTV_Core-main/core/src/main/java/tv/own/owntv/core")
+client = core / "parser/XtreamClient.kt"
+s = client.read_text()
+marker = "    suspend fun getSeriesInfo("
+assert marker in s
+s = s.replace(marker, '''    suspend fun vodInfo(source: SourceEntity, id: String): org.json.JSONObject? {
+        val extra = "&vod_id=" + URLEncoder.encode(id, "UTF-8")
+        return http.get(api(source, "get_vod_info", extra), source.userAgent, maxAttempts = 2) { input ->
+            org.json.JSONObject(input.bufferedReader(Charsets.UTF_8).readText()).optJSONObject("info")
+        }
+    }
+
+''' + marker)
+client.write_text(s)
+viewmodel = features / "movies/MovieViewModel.kt"
+s = viewmodel.read_text().replace("class MovieViewModel(", """class MovieViewModel(
+    private val xtreamClient: tv.own.owntv.core.parser.XtreamClient,""")
+marker = "    fun setCategoryQuery("
+s = s.replace(marker, '''    suspend fun movieProviderInfo(movie: MovieEntity): org.json.JSONObject? {
+        val id = movie.remoteId?.takeIf { it.isNotBlank() } ?: return null
+        val source = sourceDao.getById(movie.sourceId) ?: return null
+        if (source.type != tv.own.owntv.core.model.SourceType.XTREAM) return null
+        return try {
+            xtreamClient.vodInfo(source, id)
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+''' + marker)
+viewmodel.write_text(s)
+s = movies.read_text()
+marker = "        tv.own.owntv.features.shell.components.MovieSelectionSheet("
+s = s.replace(marker, '''        val provider by produceState<org.json.JSONObject?>(null, movie.id, movie.sourceId) {
+            value = null
+            value = vm.movieProviderInfo(movie)
+        }
+        fun field(vararg names: String): String? = names.firstNotNullOfOrNull { key ->
+            (provider?.opt(key) as? String)?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", true) }
+        }
+        val seconds = provider?.optInt("duration_secs", 0)?.takeIf { it > 0 }
+        val enriched = movie.copy(
+            plot = field("plot", "description", "overview") ?: movie.plot,
+            year = field("releasedate", "release_date", "year")?.take(4)?.toIntOrNull() ?: movie.year ?: movie.parsedYear,
+            durationSecs = seconds ?: movie.durationSecs,
+        )
+        val base = buildMovieDetails(enriched, cache, metadataMode.tmdbWins)
+        val categories = field("genre", "genres")?.split(",", "/")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        val providerCast = field("cast", "actors")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+            ?.map { tv.own.owntv.core.metadata.CastMember(it) }.orEmpty()
+        val sheetDetails = base.copy(
+            plot = base.plot?.takeIf { it.isNotBlank() } ?: enriched.plot,
+            genres = if (metadataMode.tmdbWins) base.genres.ifEmpty { categories } else categories.ifEmpty { base.genres },
+            cast = base.cast.ifEmpty { providerCast },
+        )
+''' + marker, 1)
+s = s.replace("details = buildMovieDetails(movie, cache, metadataMode.tmdbWins),", "details = sheetDetails,", 1)
+movies.write_text(s)

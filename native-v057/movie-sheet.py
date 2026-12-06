@@ -58,11 +58,23 @@ s = viewmodel.read_text().replace("class MovieViewModel(", """class MovieViewMod
     private val xtreamClient: tv.own.owntv.core.parser.XtreamClient,""")
 marker = "    fun setCategoryQuery("
 s = s.replace(marker, '''    suspend fun movieProviderInfo(movie: MovieEntity): org.json.JSONObject? {
-        val id = movie.remoteId?.takeIf { it.isNotBlank() } ?: return null
         val source = sourceDao.getById(movie.sourceId) ?: return null
-        if (source.type != tv.own.owntv.core.model.SourceType.XTREAM) return null
+        val stream = android.net.Uri.parse(movie.streamUrl)
+        val parts = stream.pathSegments
+        val moviePath = parts.size >= 4 && parts[parts.size - 4] == "movie" &&
+            stream.scheme in listOf("http", "https") && !stream.host.isNullOrBlank() && stream.userInfo == null
+        val nativeSource = source.type == tv.own.owntv.core.model.SourceType.XTREAM
+        if (!nativeSource && !moviePath) return null
+        val streamId = if (moviePath) parts.last().substringBefore('.').takeIf { it.isNotEmpty() && it.all(Char::isDigit) } else null
+        val id = if (nativeSource) movie.remoteId?.takeIf { it.isNotBlank() } ?: streamId else streamId
+        if (id == null) return null
+        val endpoint = if (nativeSource) source else {
+            val server = stream.buildUpon().clearQuery().fragment(null).path(null)
+            parts.dropLast(4).forEach { server.appendPath(it) }
+            source.copy(url = server.build().toString(), username = parts[parts.size - 3], password = parts[parts.size - 2])
+        }
         return try {
-            xtreamClient.vodInfo(source, id)
+            xtreamClient.vodInfo(endpoint, id)
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -83,6 +95,10 @@ s = s.replace(marker, '''        val provider by produceState<org.json.JSONObjec
         }
         val seconds = provider?.optInt("duration_secs", 0)?.takeIf { it > 0 }
         val enriched = movie.copy(
+            backdropUrl = provider?.optJSONArray("backdrop_path")?.optString(0)?.takeIf { it.isNotBlank() }
+                ?: field("backdrop_path") ?: movie.backdropUrl,
+            posterUrl = field("cover_big", "movie_image") ?: movie.posterUrl,
+            rating = provider?.optDouble("rating")?.takeIf { it.isFinite() && it > 0 } ?: movie.rating,
             plot = field("plot", "description", "overview") ?: movie.plot,
             year = field("releasedate", "release_date", "year")?.take(4)?.toIntOrNull() ?: movie.year ?: movie.parsedYear,
             durationSecs = seconds ?: movie.durationSecs,
@@ -103,7 +119,7 @@ movies.write_text(s)
 # Register new provider field names and delimiters with the app's localization checker.
 import subprocess
 app = main.parents[2]
-for token in ["null", "duration_secs", "plot", "description", "overview", "releasedate",
+for token in ["backdrop_path", "cover_big", "movie_image", "rating", "null", "duration_secs", "plot", "description", "overview", "releasedate",
               "release_date", "year", "genre", "genres", "cast", "actors", ",", "/"]:
     subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
                     "--path", str(movies.relative_to(app)), "--text", token,
@@ -114,3 +130,6 @@ for token in ["&vod_id=", "UTF-8", "get_vod_info", "info"]:
     subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
                     "--path", str(client.relative_to(core_root)), "--text", token,
                     "--category", "protocol"], cwd=core_root, check=True)
+
+for token in ["movie", "http", "https"]:
+    subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe", "--path", str(viewmodel.relative_to(app)), "--text", token, "--category", "protocol"], cwd=app, check=True)

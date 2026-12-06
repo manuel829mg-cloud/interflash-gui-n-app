@@ -108,3 +108,9 @@ for token in ["null", "duration_secs", "plot", "description", "overview", "relea
     subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
                     "--path", str(movies.relative_to(app)), "--text", token,
                     "--category", "json"], cwd=app, check=True)
+
+core_root = Path("native-source/OwnTV_Core-main")
+for token in ["&vod_id=", "UTF-8", "get_vod_info", "info"]:
+    subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
+                    "--path", str(client.relative_to(core_root)), "--text", token,
+                    "--category", "protocol"], cwd=core_root, check=True)

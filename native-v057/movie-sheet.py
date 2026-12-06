@@ -133,3 +133,8 @@ for token in ["&vod_id=", "UTF-8", "get_vod_info", "info"]:
 
 for token in ["movie", "http", "https"]:
     subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe", "--path", str(viewmodel.relative_to(app)), "--text", token, "--category", "protocol"], cwd=app, check=True)
+
+# The build runner already supplies the JDK. Avoid fetching a redundant toolchain resolver.
+for settings in (app / "settings.gradle.kts", core_root / "settings.gradle.kts"):
+    settings.write_text("".join(line for line in settings.read_text().splitlines(keepends=True)
+                                if "org.gradle.toolchains.foojay-resolver-convention" not in line))

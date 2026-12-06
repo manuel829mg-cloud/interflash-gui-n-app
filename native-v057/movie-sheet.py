@@ -26,7 +26,13 @@ s = s.replace(marker, """    sheetMovie?.let { movie ->
             favorite = movie.id in favoriteIds,
             onFavorite = { vm.toggleFavorite(movie) },
             onPlay = { sheetMovie = null; playMovie(movie) },
-            onExit = { sheetMovie = null },
+            onExit = {
+                sheetMovie = null
+                scope.launch {
+                    withFrameNanos { }
+                    focusCurrentTitle()
+                }
+            },
         )
     }
 
@@ -82,6 +88,17 @@ s = s.replace(marker, '''    suspend fun movieProviderInfo(movie: MovieEntity): 
         }
     }
 
+    suspend fun movieSheetMetadata(movie: MovieEntity, tmdbId: Int?): tv.own.owntv.core.database.entity.MetadataCacheEntity? {
+        return try {
+            if (tmdbId != null && tmdbId > 0) metadata.resolveKnownMovie(movie, tmdbId)
+            else metadata.resolveMovie(movie)
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
+        }
+    }
+
 ''' + marker)
 viewmodel.write_text(s)
 s = movies.read_text()
@@ -103,7 +120,11 @@ s = s.replace(marker, '''        val provider by produceState<org.json.JSONObjec
             year = field("releasedate", "release_date", "year")?.take(4)?.toIntOrNull() ?: movie.year ?: movie.parsedYear,
             durationSecs = seconds ?: movie.durationSecs,
         )
-        val base = buildMovieDetails(enriched, cache, metadataMode.tmdbWins)
+        val providerTmdbId = provider?.optInt("tmdb_id", 0)?.takeIf { it > 0 }
+        val sheetMeta by produceState(cache, movie.id, providerTmdbId) {
+            value = vm.movieSheetMetadata(enriched, providerTmdbId) ?: cache
+        }
+        val base = buildMovieDetails(enriched, sheetMeta ?: cache, metadataMode.tmdbWins)
         val categories = field("genre", "genres")?.split(",", "/")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val providerCast = field("cast", "actors")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
             ?.map { tv.own.owntv.core.metadata.CastMember(it) }.orEmpty()
@@ -116,10 +137,30 @@ s = s.replace(marker, '''        val provider by produceState<org.json.JSONObjec
 s = s.replace("details = buildMovieDetails(movie, cache, metadataMode.tmdbWins),", "details = sheetDetails,", 1)
 movies.write_text(s)
 
+# The movie sheet is a popup, not a separate player. Do not leave its opener latched
+# until focus moves: a popup can close without emitting a focus-loss event.
+rows = features / "shell/components/CinemaCategoryRows.kt"
+s = rows.read_text()
+old = "    fallbackInfo: ((T) -> VodTitleInfo)? = null,"
+assert s.count(old) == 1
+s = s.replace(old, old + "\n    opensMovieSheet: Boolean = false,")
+old = "                                                openCurrent(item)"
+assert s.count(old) == 1
+s = s.replace(old, """                                                try {
+                                                    openCurrent(item)
+                                                } finally {
+                                                    if (opensMovieSheet) opening = false
+                                                }""")
+rows.write_text(s)
+s = movies.read_text()
+old = "                            fallbackInfo = { movie -> movieTitleInfo(movie, null, metadataMode.tmdbWins) },"
+assert s.count(old) == 1
+movies.write_text(s.replace(old, old + "\n                            opensMovieSheet = true,"))
+
 # Register new provider field names and delimiters with the app's localization checker.
 import subprocess
 app = main.parents[2]
-for token in ["backdrop_path", "cover_big", "movie_image", "rating", "null", "duration_secs", "plot", "description", "overview", "releasedate",
+for token in ["backdrop_path", "cover_big", "movie_image", "rating", "null", "duration_secs", "plot", "description", "overview", "releasedate", "tmdb_id",
               "release_date", "year", "genre", "genres", "cast", "actors", ",", "/"]:
     subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
                     "--path", str(movies.relative_to(app)), "--text", token,

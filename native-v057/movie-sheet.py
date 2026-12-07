@@ -39,10 +39,16 @@ s = s.replace(marker, """    sheetMovie?.let { movie ->
 """ + marker)
 movies.write_text(s)
 details = features / "shell/components/MediaDetailsScreen.kt"
-details.write_text(details.read_text() + (Path(__file__).with_name("MovieSelectionSheet.kt.inc")).read_text())
+details_source = details.read_text()
+details_source = details_source.replace("private fun CastGrid(cast: List<tv.own.owntv.core.metadata.CastMember>) {",
+    "private fun CastGrid(cast: List<tv.own.owntv.core.metadata.CastMember>, allowExternalPhotos: Boolean = false) {")
+details_source = details_source.replace("val photo = tv.own.owntv.core.metadata.MetadataImages.profile(member.profilePath)",
+    """val photo = if (allowExternalPhotos && member.profilePath?.startsWith("https://") == true) member.profilePath
+                    else tv.own.owntv.core.metadata.MetadataImages.profile(member.profilePath)""")
+details.write_text(details_source + (Path(__file__).with_name("MovieSelectionSheet.kt.inc")).read_text())
 for locale, title in [("values", "Watch now"), ("values-es", "Ver ahora")]:
     (main / "res" / locale / "strings_movie_sheet.xml").write_text(
-        f'<resources><string name="interflash_watch_now">{title}</string></resources>\n'
+        f'<resources><string name="interflash_watch_now">{title}</string><string name="interflash_cast_photo_credit">TVmaze · tvmaze.com</string></resources>\n'
     )
 
 core = Path("native-source/OwnTV_Core-main/core/src/main/java/tv/own/owntv/core")
@@ -61,7 +67,8 @@ s = s.replace(marker, '''    suspend fun vodInfo(source: SourceEntity, id: Strin
 client.write_text(s)
 viewmodel = features / "movies/MovieViewModel.kt"
 s = viewmodel.read_text().replace("class MovieViewModel(", """class MovieViewModel(
-    private val xtreamClient: tv.own.owntv.core.parser.XtreamClient,""")
+    private val xtreamClient: tv.own.owntv.core.parser.XtreamClient,
+    private val portraitHttp: tv.own.owntv.core.network.HttpClient,""")
 marker = "    fun setCategoryQuery("
 s = s.replace(marker, '''    suspend fun movieProviderInfo(movie: MovieEntity): org.json.JSONObject? {
         val source = sourceDao.getById(movie.sourceId) ?: return null
@@ -85,6 +92,43 @@ s = s.replace(marker, '''    suspend fun movieProviderInfo(movie: MovieEntity): 
             throw cancel
         } catch (_: Exception) {
             null
+        }
+    }
+
+    private val portraitCache = mutableMapOf<String, String?>()
+    private val portraitMutex = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun movieCastPhotos(cast: List<tv.own.owntv.core.metadata.CastMember>, publish: (List<tv.own.owntv.core.metadata.CastMember>) -> Unit) {
+        val resolved = cast.toMutableList()
+        for ((index, member) in cast.withIndex()) {
+            if (!member.profilePath.isNullOrBlank() || index >= 15) continue
+            val name = member.name.trim()
+            portraitMutex.lock()
+            val url = try {
+                if (!portraitCache.containsKey(name)) {
+                    kotlinx.coroutines.delay(550)
+                    val query = java.net.URLEncoder.encode(name, "UTF-8")
+                    val response = portraitHttp.getText("https://api.tvmaze.com/search/people?q=" + query, "InterFlashTV/1.12")
+                    val matches = org.json.JSONArray(response)
+                    val people = (0 until matches.length()).mapNotNull { matches.optJSONObject(it)?.optJSONObject("person") }
+                        .filter { it.optString("name").equals(name, ignoreCase = true) }
+                    val photo = people.singleOrNull()?.optJSONObject("image")?.optString("medium")
+                        ?.takeIf { it.startsWith("https://") }
+                    if (portraitCache.size >= 500) portraitCache.clear()
+                    portraitCache[name] = photo
+                }
+                portraitCache[name]
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                null
+            } finally {
+                portraitMutex.unlock()
+            }
+            if (url != null) {
+                resolved[index] = member.copy(profilePath = url)
+                publish(resolved.toList())
+            }
         }
     }
 
@@ -128,10 +172,15 @@ s = s.replace(marker, '''        val provider by produceState<org.json.JSONObjec
         val categories = field("genre", "genres")?.split(",", "/")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val providerCast = field("cast", "actors")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
             ?.map { tv.own.owntv.core.metadata.CastMember(it) }.orEmpty()
+        val originalCast = base.cast.ifEmpty { providerCast }
+        val photographedCast by produceState(originalCast, movie.id, originalCast) {
+            value = originalCast
+            vm.movieCastPhotos(originalCast) { value = it }
+        }
         val sheetDetails = base.copy(
             plot = base.plot?.takeIf { it.isNotBlank() } ?: enriched.plot,
             genres = if (metadataMode.tmdbWins) base.genres.ifEmpty { categories } else categories.ifEmpty { base.genres },
-            cast = base.cast.ifEmpty { providerCast },
+            cast = photographedCast,
         )
 ''' + marker, 1)
 s = s.replace("details = buildMovieDetails(movie, cache, metadataMode.tmdbWins),", "details = sheetDetails,", 1)
@@ -174,6 +223,19 @@ for token in ["&vod_id=", "UTF-8", "get_vod_info", "info"]:
 
 for token in ["movie", "http", "https"]:
     subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe", "--path", str(viewmodel.relative_to(app)), "--text", token, "--category", "protocol"], cwd=app, check=True)
+
+import runpy
+checker = runpy.run_path(str(app / "tools/i18n/check_hardcoded_strings.py"))
+inventory = checker["_inventory"]()
+for path, tokens in [
+    (viewmodel, ["UTF-8", "https://api.tvmaze.com/search/people?q=", "InterFlashTV/1.12", "person", "name", "image", "medium", "https://"]),
+    (details, ["https://"]),
+]:
+    relative = str(path.relative_to(app))
+    for token in tokens:
+        if (relative, checker["_normalize"](token)) in inventory:
+            subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
+                            "--path", relative, "--text", token, "--category", "technical"], cwd=app, check=True)
 
 # The build runner already supplies the JDK. Avoid fetching a redundant toolchain resolver.
 for settings in (app / "settings.gradle.kts", core_root / "settings.gradle.kts"):

@@ -48,7 +48,10 @@ internal fun MovieSelectionSheet(
                         details.plot?.let { Text(it, style = stageText(24, 400), color = StageColors.Text) }
                         if (details.cast.isNotEmpty()) {
                             DetailsLabel(stringResource(R.string.content_media_cast))
-                            CastGrid(details.cast)
+                            CastGrid(details.cast, allowExternalPhotos = true)
+                            if (details.cast.any { it.profilePath?.startsWith("https://") == true }) {
+                                Text(stringResource(R.string.interflash_cast_photo_credit), style = stageText(14, 400), color = StageColors.Muted)
+                            }
                         }
                     }
                 }

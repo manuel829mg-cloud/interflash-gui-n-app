@@ -46,9 +46,9 @@ details_source = details_source.replace("val photo = tv.own.owntv.core.metadata.
     """val photo = if (allowExternalPhotos && member.profilePath?.startsWith("https://") == true) member.profilePath
                     else tv.own.owntv.core.metadata.MetadataImages.profile(member.profilePath)""")
 details.write_text(details_source + (Path(__file__).with_name("MovieSelectionSheet.kt.inc")).read_text())
-for locale, title in [("values", "Watch now"), ("values-es", "Ver ahora")]:
+for locale in ("values", "values-es"):
     (main / "res" / locale / "strings_movie_sheet.xml").write_text(
-        f'<resources><string name="interflash_watch_now">{title}</string><string name="interflash_cast_photo_credit">TVmaze · tvmaze.com</string></resources>\n'
+        '<resources><string name="interflash_watch_now">Reproducir</string><string name="interflash_favorite">Favorito</string><string name="interflash_series_play">Reproducir %1$s</string><string name="interflash_series_resume">Continuar %1$s</string><string name="interflash_cast_photo_credit">TVmaze · tvmaze.com</string></resources>\n'
     )
 
 core = Path("native-source/OwnTV_Core-main/core/src/main/java/tv/own/owntv/core")
@@ -185,6 +185,70 @@ s = s.replace(marker, '''        val provider by produceState<org.json.JSONObjec
 ''' + marker, 1)
 s = s.replace("details = buildMovieDetails(movie, cache, metadataMode.tmdbWins),", "details = sheetDetails,", 1)
 movies.write_text(s)
+
+# Focus a title after the remote menu (or the top navigation) changes sections.
+# The title requesters are attached only once the destination catalogue has loaded.
+shell = features / "shell/OwnTVShell.kt"
+s = shell.read_text()
+def replace_exact(old, new):
+    global s
+    assert s.count(old) == 1, (old, s.count(old))
+    s = s.replace(old, new, 1)
+
+replace_exact("    var vodEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }",
+    """    var vodEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
+    var pendingVodFocus by remember { mutableStateOf<MainSection?>(null) }
+    var vodFocusRequest by remember { mutableStateOf(0) }
+    LaunchedEffect(selectedSection, pendingVodFocus, vodFocusRequest, playerMode) {
+        val target = pendingVodFocus ?: return@LaunchedEffect
+        if (selectedSection != target || playerMode == PlayerMode.FULLSCREEN) return@LaunchedEffect
+        repeat(100) {
+            kotlinx.coroutines.delay(100)
+            if (vodEntry?.invoke() == true) {
+                pendingVodFocus = null
+                return@LaunchedEffect
+            }
+        }
+        pendingVodFocus = null
+    }""")
+replace_exact("""        onSelectSection(section)
+        // A shortcut may be fired""",
+    """        onSelectSection(section)
+        if (clientMode && section in listOf(MainSection.MOVIES, MainSection.SERIES)) {
+            pendingVodFocus = section
+            vodFocusRequest++
+            return@openSection
+        }
+        pendingVodFocus = null
+        // A shortcut may be fired""")
+replace_exact("    val openShortcutSection: (MainSection) -> Unit = openSection@{ section ->",
+    """    val openShortcutSection: (MainSection) -> Unit = openSection@{ section ->
+        pendingVodFocus = null""")
+replace_exact("""          val selectFromNav: (MainSection) -> Unit = select@{ section ->
+              if (clientMode""",
+    """          val selectFromNav: (MainSection) -> Unit = select@{ section ->
+              pendingVodFocus = null
+              if (clientMode""")
+replace_exact("""              onSelectSection(section)
+          }
+          // Audio Mode""",
+    """              onSelectSection(section)
+              if (clientMode && section in listOf(MainSection.MOVIES, MainSection.SERIES)) {
+                  pendingVodFocus = section
+                  vodFocusRequest++
+              }
+          }
+          // Audio Mode""")
+shell.write_text(s)
+
+# The Series page already places playback and favourite below its synopsis.
+series = features / "series/SeriesScreen.kt"
+s = series.read_text()
+replace_exact("text = stringResource(if (targetProgress != null) R.string.content_resume_episode else R.string.content_play_episode, code),",
+    "text = stringResource(if (targetProgress != null) R.string.interflash_series_resume else R.string.interflash_series_play, code),")
+replace_exact("text = stringResource(if (favourite) R.string.content_favorited else R.string.content_favorite),",
+    "text = stringResource(R.string.interflash_favorite),")
+series.write_text(s)
 
 # The movie sheet is a popup, not a separate player. Do not leave its opener latched
 # until focus moves: a popup can close without emitting a focus-loss event.

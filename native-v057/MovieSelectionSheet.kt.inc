@@ -34,18 +34,18 @@ internal fun MovieSelectionSheet(
                 AsyncImage(model = details.posterUrl, contentDescription = null, contentScale = ContentScale.Fit,
                     modifier = Modifier.width(300.mpx).aspectRatio(2f / 3f))
                 Column(Modifier.weight(1f)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.mpx)) {
-                        tv.own.owntv.ui.stage.StageTool(text = stringResource(R.string.interflash_watch_now),
-                            onClick = onPlay, modifier = Modifier.focusRequester(watchFocus), boxed = true)
-                        tv.own.owntv.ui.stage.StageTool(
-                            text = stringResource(if (favorite) R.string.content_remove_favourite else R.string.content_add_favourite),
-                            icon = tv.own.owntv.ui.components.OwnTVIcon.FAVORITE, onClick = onFavorite, boxed = true)
-                    }
                     Column(Modifier.verticalScroll(scroll).padding(top = 24.mpx), verticalArrangement = Arrangement.spacedBy(16.mpx)) {
                         Text(details.title, style = stageText(52, 800), color = StageColors.Text)
                         if (details.metaLine.isNotBlank()) Text(details.metaLine, style = stageText(24, 600), color = StageColors.ItemText)
                         if (details.genres.isNotEmpty()) Text(details.genres.joinToString(), style = stageText(22, 500), color = StageColors.ItemText)
                         details.plot?.let { Text(it, style = stageText(24, 400), color = StageColors.Text) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(18.mpx)) {
+                            tv.own.owntv.ui.stage.StageTool(text = stringResource(R.string.interflash_watch_now),
+                                onClick = onPlay, modifier = Modifier.focusRequester(watchFocus), boxed = true)
+                            tv.own.owntv.ui.stage.StageTool(
+                                text = stringResource(R.string.interflash_favorite),
+                                icon = tv.own.owntv.ui.components.OwnTVIcon.FAVORITE, onClick = onFavorite, boxed = favorite)
+                        }
                         if (details.cast.isNotEmpty()) {
                             DetailsLabel(stringResource(R.string.content_media_cast))
                             CastGrid(details.cast, allowExternalPhotos = true)

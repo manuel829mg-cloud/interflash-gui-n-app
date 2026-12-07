@@ -9,13 +9,17 @@ RD = ZoneInfo('America/Santo_Domingo')
 def candidates(c, now):
     from zone_cut_scheduler import _zone_join
     rows = c.execute(f'''SELECT cu.id customer_id,cu.name,z.id zone_id,
-        z.billing_day,z.cut_days_after,z.cut_time,z.whatsapp_reminder_days,z.whatsapp_reminder_start_time,
-        z.whatsapp_reminder_end_time,z.suspend_invoice_count,
+        COALESCE(cu.override_billing_day,z.billing_day) billing_day,
+        COALESCE(cu.override_cut_days_after,z.cut_days_after) cut_days_after,
+        COALESCE(cu.override_cut_time,z.cut_time) cut_time,z.whatsapp_reminder_days,
+        COALESCE(cu.override_whatsapp_reminder_start_time,z.whatsapp_reminder_start_time) whatsapp_reminder_start_time,
+        COALESCE(cu.override_whatsapp_reminder_end_time,z.whatsapp_reminder_end_time) whatsapp_reminder_end_time,
+        COALESCE(cu.override_suspend_invoice_count,z.suspend_invoice_count) suspend_invoice_count,
         MIN(i.due_date) oldest_due,
         SUM(i.amount-COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id=i.id),0)) balance
         FROM customers cu JOIN zones z ON {_zone_join()}
         JOIN invoices i ON i.customer_id=cu.id AND i.status='PENDIENTE'
-        WHERE COALESCE(z.active,1)=1 AND z.whatsapp_reminder_enabled=1
+        WHERE COALESCE(z.active,1)=1 AND COALESCE(cu.override_whatsapp_reminder_enabled,z.whatsapp_reminder_enabled)=1
         AND COALESCE(cu.status,'ACTIVO') NOT IN ('ELIMINADO','SUSPENDIDO')
         AND i.amount>COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id=i.id),0)
         GROUP BY cu.id,z.id''').fetchall()

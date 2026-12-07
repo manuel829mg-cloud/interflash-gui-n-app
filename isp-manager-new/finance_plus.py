@@ -8,12 +8,63 @@ import business_suite as bs
 def esc(v):
     return bs.esc(v)
 
+ZONE_OVERRIDE_FIELDS = (
+    ('billing_day', 'Día de pago', 1, 31),
+    ('invoice_days_before', 'Facturar días antes', 0, 31),
+    ('cut_days_after', 'Cortar días después del vencimiento', 0, 365),
+    ('cut_time', 'Hora de corte', None, None),
+    ('suspend_invoice_count', 'Facturas vencidas para cortar', 1, 12),
+    ('automatic_billing_enabled', 'Facturación automática', 0, 1),
+    ('whatsapp_reminder_enabled', 'Recordatorios WhatsApp', 0, 1),
+    ('whatsapp_reminder_start_time', 'Inicio de recordatorios', None, None),
+    ('whatsapp_reminder_end_time', 'Fin de recordatorios', None, None),
+)
+
+def parse_zone_overrides(form):
+    values = {}
+    for key, label, low, high in ZONE_OVERRIDE_FIELDS:
+        raw = str(form.get(key, '')).strip()
+        if not raw or form.get('reset') == '1':
+            values[key] = None
+        elif low is None:
+            values[key] = datetime.strptime(raw, '%H:%M').strftime('%H:%M')
+        else:
+            value = int(raw)
+            if not low <= value <= high:
+                raise ValueError(label)
+            values[key] = value
+    start, end = values['whatsapp_reminder_start_time'], values['whatsapp_reminder_end_time']
+    if (start and not '08:00' <= start < '20:00') or (end and not '08:00' < end <= '20:00') or (start and end and start >= end):
+        raise ValueError('Horario de recordatorios')
+    return values
+
+
+def zone_overrides_form(cu):
+    fields = []
+    for key, label, low, high in ZONE_OVERRIDE_FIELDS:
+        value = cu['override_' + key]
+        value = '' if value is None else esc(value)
+        attrs = 'type="time"' if low is None else f'type="number" min="{low}" max="{high}"'
+        fields.append(f'<label>{label}<input {attrs} name="{key}" value="{value}" placeholder="Heredar zona"></label>')
+    return '<form class="panel formgrid" method="post"><h3 class="full">Configuración individual de facturación</h3><p class="full">Vacío = usar la configuración de la zona. Los cambios solo afectan a este cliente y no modifican facturas emitidas. Para opciones activadas, 1 = sí y 0 = no.</p><input type="hidden" name="zone_override_action" value="1">' + ''.join(fields) + '<div class="full"><button class="btn green">Guardar configuración individual</button> <button class="btn" name="reset" value="1" formnovalidate>Restaurar configuración de zona</button></div></form>'
+
 
 def customer_service_info(id):
     if not base.logged_in(): return redirect(url_for('login'))
     c=base.db(); cu=c.execute('SELECT * FROM customers WHERE id=?',(id,)).fetchone(); zones=c.execute('SELECT * FROM zones WHERE active=1 ORDER BY name').fetchall()
     if not cu: c.close(); return redirect(url_for('customers'))
     if request.method=='POST':
+        if request.form.get('zone_override_action') == '1':
+            try:
+                values = parse_zone_overrides(request.form)
+                c.execute('UPDATE customers SET ' + ','.join('override_'+key+'=?' for key in values) + ' WHERE id=?', (*values.values(), id))
+                c.commit()
+                flash('Configuración individual actualizada.')
+            except (ValueError, TypeError):
+                flash('Configuración inválida. Comprueba los días y horarios.')
+            finally:
+                c.close()
+            return redirect(url_for('customer_service_info',id=id))
         zid=request.form.get('zone_id') or None; zname=''; due=int(request.form.get('due_day') or cu['due_day'] or 30)
         if zid:
             z=c.execute('SELECT name,billing_day FROM zones WHERE id=?',(zid,)).fetchone()
@@ -24,7 +75,7 @@ def customer_service_info(id):
     opts=''.join('<option value="{}" {}>{}</option>'.format(z['id'],'selected' if str(cu['zone_id'] or '')==str(z['id']) else '',esc(z['name'])) for z in zones); c.close()
     body='''<div class="head"><div><h1>Servicio y ubicación</h1><p>{name}</p></div><a class="btn" href="{back}">← Volver</a></div>
     <form class="panel formgrid" method="post"><label>Zona<select name="zone_id"><option value="">Sin zona</option>{opts}</select></label><label>Router<input name="router_name" value="{router}"></label><label>Latitud<input name="latitude" value="{lat}" placeholder="18.48..."></label><label>Longitud<input name="longitude" value="{lng}" placeholder="-69.93..."></label><label>Día de vencimiento<input type="number" min="1" max="31" name="due_day" value="{due}"></label><label>Zona libre<input name="zone" value="{zone}"></label><label class="full">Notas<textarea name="notes" rows="4">{notes}</textarea></label><div class="full"><button class="btn green">Guardar</button></div></form>'''.format(name=esc(cu['name']),back=url_for('customer_profile',id=id),opts=opts,router=esc(cu['router_name'] or 'CCR2116'),lat=esc(cu['latitude'] or ''),lng=esc(cu['longitude'] or ''),due=int(cu['due_day'] or 30),zone=esc(cu['zone'] or ''),notes=esc(cu['notes'] or ''))
-    return base.shell('Servicio',body,'customers')
+    return base.shell('Servicio',body+zone_overrides_form(cu),'customers')
 
 
 def payments_full():

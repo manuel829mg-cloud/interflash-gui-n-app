@@ -19,6 +19,13 @@ base.init_db()
 bs.ensure_schema()
 admin_suite.ensure_schema()
 health.ensure_schema()
+cuts.ensure_zone_schema()
+import whatsapp_events
+whatsapp_events.schema()
+import pbr_client
+pbr_client.ensure_schema()
+import operation_alerts
+operation_alerts.ensure_schema()
 
 class OperationTests(unittest.TestCase):
     def setUp(self):
@@ -77,6 +84,17 @@ class OperationTests(unittest.TestCase):
             self.assertEqual(cuts.run_billing()[0],2)
             self.assertEqual(cuts.run_billing()[0],0)
         self.assertEqual([r[0] for r in self.query('SELECT due_date FROM invoices ORDER BY due_date')],['2026-10-02','2026-11-02'])
+    def test_individual_billing_and_cut_inherit_independently(self):
+        self.execute("UPDATE customers SET status='ACTIVO',override_billing_day=15,override_cut_days_after=10; INSERT INTO customers(id,name,pppoe,status,zone_id,plan_id) VALUES(2,'Otro','test2','ACTIVO',1,1); INSERT INTO invoices(customer_id,concept,amount,issue_date,due_date,status,period) VALUES(2,'Internet',1000,'2026-09-25','2026-09-30','PENDIENTE','2026-09')")
+        self.assertEqual([r['customer_id'] for r in cuts.process_zone_cuts(datetime(2026,10,6,15),dry_run=True)], [2])
+        self.execute('UPDATE customers SET override_cut_days_after=NULL WHERE id=1')
+        self.assertEqual(len(cuts.process_zone_cuts(datetime(2026,10,6,15),dry_run=True)),2)
+        class Clock(date):
+            @classmethod
+            def today(cls): return cls(2026,10,28)
+        with patch.object(cuts,'date',Clock):
+            cuts.run_billing()
+        self.assertEqual([r[0] for r in self.query("SELECT due_date FROM invoices WHERE period='2026-10' ORDER BY customer_id")],['2026-10-15','2026-10-30'])
     def test_backup_without_request_is_readable(self):
         name=admin_suite._make_db_backup('test')
         c=sqlite3.connect(Path(admin_suite._backup_dir())/name)

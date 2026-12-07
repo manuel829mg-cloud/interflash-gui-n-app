@@ -94,6 +94,15 @@ def init_db():
     # Additive migration: existing customers and invoices retain zero cable charges.
     for table, column, definition in (
         ('customers', 'telecable_enabled', 'INTEGER NOT NULL DEFAULT 0'),
+        ('customers', 'override_billing_day', 'INTEGER'),
+        ('customers', 'override_invoice_days_before', 'INTEGER'),
+        ('customers', 'override_cut_days_after', 'INTEGER'),
+        ('customers', 'override_cut_time', 'TEXT'),
+        ('customers', 'override_suspend_invoice_count', 'INTEGER'),
+        ('customers', 'override_whatsapp_reminder_enabled', 'INTEGER'),
+        ('customers', 'override_whatsapp_reminder_start_time', 'TEXT'),
+        ('customers', 'override_whatsapp_reminder_end_time', 'TEXT'),
+        ('customers', 'override_automatic_billing_enabled', 'INTEGER'),
         ('invoices', 'telecable_amount', 'REAL NOT NULL DEFAULT 0'),
     ):
         if column not in {row['name'] for row in c.execute('PRAGMA table_info(' + table + ')')}:

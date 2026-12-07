@@ -163,9 +163,9 @@ def process_zone_cuts(now=None, dry_run=False):
                 cu.status customer_status,
                 z.id zone_id,
                 z.name zone_name,
-                z.cut_days_after,
-                z.cut_time,
-                {'z.suspend_invoice_count' if 'suspend_invoice_count' in _columns(c, 'zones') else '1'} suspend_invoice_count,
+                COALESCE(cu.override_cut_days_after,z.cut_days_after) cut_days_after,
+                COALESCE(cu.override_cut_time,z.cut_time) cut_time,
+                COALESCE(cu.override_suspend_invoice_count,{'z.suspend_invoice_count' if 'suspend_invoice_count' in _columns(c, 'zones') else '1'}) suspend_invoice_count,
                 MIN(i.due_date) oldest_due
             FROM customers cu
             JOIN zones z ON {_zone_join()}
@@ -297,10 +297,10 @@ def run_billing():
                 p.price plan_price,
                 z.id effective_zone_id,
                 z.name effective_zone_name,
-                z.billing_day zone_billing_day,
-                z.invoice_days_before,
-                z.cut_days_after,
-                z.cut_time
+                COALESCE(cu.override_billing_day,z.billing_day) zone_billing_day,
+                COALESCE(cu.override_invoice_days_before,z.invoice_days_before) invoice_days_before,
+                COALESCE(cu.override_cut_days_after,z.cut_days_after) cut_days_after,
+                COALESCE(cu.override_cut_time,z.cut_time) cut_time
             FROM customers cu
             LEFT JOIN plans p ON p.id=cu.plan_id
             LEFT JOIN zones z ON {_zone_join()}
@@ -308,7 +308,7 @@ def run_billing():
               AND COALESCE(cu.status,'ACTIVO') <> 'ELIMINADO'
               AND z.id IS NOT NULL
               AND COALESCE(z.active,1)=1
-              AND COALESCE(z.automatic_billing_enabled,1)=1 ''').fetchall()
+              AND COALESCE(cu.override_automatic_billing_enabled,z.automatic_billing_enabled,1)=1 ''').fetchall()
 
         last_day = calendar.monthrange(today.year, today.month)[1]
 

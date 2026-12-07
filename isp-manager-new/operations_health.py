@@ -129,7 +129,7 @@ def page():
         commands = c.execute('SELECT status,COUNT(*) n FROM router_commands GROUP BY status').fetchall()
         messages = c.execute('SELECT status,COUNT(*) n FROM whatsapp_outbox GROUP BY status').fetchall()
         cut_diagnostics = c.execute("""SELECT cu.id,cu.name,cu.status,cu.zone_id,cu.zone,
-            z.name effective_zone,z.active,z.cut_days_after,z.cut_time,
+            z.name effective_zone,z.active,COALESCE(cu.override_cut_days_after,z.cut_days_after) cut_days_after,COALESCE(cu.override_cut_time,z.cut_time) cut_time,
             MIN(i.due_date) oldest_due,
             (SELECT MAX(p.promise_date || ' ' || COALESCE(p.promise_time,'23:59'))
              FROM payment_promises p WHERE p.customer_id=cu.id AND p.status='PENDIENTE'

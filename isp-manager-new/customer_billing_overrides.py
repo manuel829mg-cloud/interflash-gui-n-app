@@ -27,6 +27,24 @@ def effective(field, zone_expression=None):
     return f'COALESCE(cu.override_{field},{zone_expression or "z." + field})'
 
 
+def display_time(value):
+    if not value:
+        return ''
+    try:
+        return datetime.strptime(parse_time(value), '%H:%M').strftime('%I:%M %p').lstrip('0')
+    except ValueError:
+        return value
+
+
+def parse_time(value):
+    for fmt in ('%I:%M %p', '%H:%M'):
+        try:
+            return datetime.strptime(value.upper(), fmt).strftime('%H:%M')
+        except ValueError:
+            continue
+    raise ValueError('Hora inválida')
+
+
 def parse(form, zone):
     values = {}
     for field, (kind, label, low, high) in FIELDS.items():
@@ -40,12 +58,12 @@ def parse(form, zone):
                 if not low <= value <= high:
                     raise ValueError()
             else:
-                value = datetime.strptime(raw, '%H:%M').strftime('%H:%M')
+                value = parse_time(raw)
             values[field] = value
         except ValueError:
             raise ValueError('Valor inválido: ' + label) from None
     start = values['whatsapp_reminder_start_time'] or zone['whatsapp_reminder_start_time']
     end = values['whatsapp_reminder_end_time'] or zone['whatsapp_reminder_end_time']
     if not '08:00' <= start < end <= '20:00':
-        raise ValueError('El horario de avisos debe estar entre 08:00 y 20:00.')
+        raise ValueError('El horario de avisos debe estar entre 8:00 AM y 8:00 PM.')
     return values

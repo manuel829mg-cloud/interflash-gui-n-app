@@ -2,6 +2,7 @@
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 import app as base
+from customer_billing_overrides import effective
 
 RD = ZoneInfo('America/Santo_Domingo')
 
@@ -9,13 +10,17 @@ RD = ZoneInfo('America/Santo_Domingo')
 def candidates(c, now):
     from zone_cut_scheduler import _zone_join
     rows = c.execute(f'''SELECT cu.id customer_id,cu.name,z.id zone_id,
-        z.billing_day,z.cut_days_after,z.cut_time,z.whatsapp_reminder_days,z.whatsapp_reminder_start_time,
-        z.whatsapp_reminder_end_time,z.suspend_invoice_count,
+        {effective('billing_day')} billing_day,{effective('cut_days_after')} cut_days_after,
+        {effective('cut_time')} cut_time,z.whatsapp_reminder_days,
+        {effective('whatsapp_reminder_start_time')} whatsapp_reminder_start_time,
+        {effective('whatsapp_reminder_end_time')} whatsapp_reminder_end_time,
+        {effective('suspend_invoice_count')} suspend_invoice_count,
+        cu.override_whatsapp_reminder_start_time,cu.override_whatsapp_reminder_end_time,
         MIN(i.due_date) oldest_due,
         SUM(i.amount-COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id=i.id),0)) balance
         FROM customers cu JOIN zones z ON {_zone_join()}
         JOIN invoices i ON i.customer_id=cu.id AND i.status='PENDIENTE'
-        WHERE COALESCE(z.active,1)=1 AND z.whatsapp_reminder_enabled=1
+        WHERE COALESCE(z.active,1)=1 AND {effective('whatsapp_reminder_enabled')}=1
         AND COALESCE(cu.status,'ACTIVO') NOT IN ('ELIMINADO','SUSPENDIDO')
         AND i.amount>COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id=i.id),0)
         GROUP BY cu.id,z.id''').fetchall()
@@ -46,7 +51,7 @@ def candidates(c, now):
 
 
 def _in_window(row, now):
-    if int(row['billing_day'] or 30) == 30:
+    if int(row['billing_day'] or 30) == 30 and row.get('override_whatsapp_reminder_start_time') is None and row.get('override_whatsapp_reminder_end_time') is None:
         start = {'due': '15:00', 'followup': '09:00', 'warning': '10:00'}[row['stage']]
         end = '20:00'
     else:

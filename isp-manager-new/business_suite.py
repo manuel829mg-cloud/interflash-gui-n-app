@@ -31,6 +31,8 @@ def ensure_schema():
     CREATE TABLE IF NOT EXISTS router_commands(id INTEGER PRIMARY KEY AUTOINCREMENT,router_name TEXT DEFAULT 'CCR2116',customer_id INTEGER,pppoe TEXT,action TEXT,payload TEXT,status TEXT DEFAULT 'PENDIENTE',created_at TEXT,executed_at TEXT,result TEXT,requested_by TEXT);
     ''')
     for n,ddl in [('phone_secondary',"TEXT DEFAULT ''"),('latitude','TEXT'),('longitude','TEXT'),('notes','TEXT'),('zone_id','INTEGER'),('router_name','TEXT DEFAULT "CCR2116"'),('install_date','TEXT'),('service_status','TEXT DEFAULT "ACTIVO"')]: _col(c,'customers',n,ddl)
+    from customer_billing_overrides import ensure_schema as ensure_customer_billing_schema
+    ensure_customer_billing_schema(c)
     for n,ddl in [('period','TEXT'),('late_fee','REAL DEFAULT 0'),('generated_by','TEXT'),('plan_name','TEXT'),('plan_speed','TEXT')]: _col(c,'invoices',n,ddl)
     _col(c,'payment_promises','promise_time',"TEXT DEFAULT '23:59'")
     for n,ddl in [('received_by','TEXT'),('proof','TEXT')]: _col(c,'payments',n,ddl)

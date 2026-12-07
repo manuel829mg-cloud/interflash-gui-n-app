@@ -2,7 +2,7 @@ name: Inter Flash TV 1.14 - Selección y reparto de películas
 on:
   push:
     branches: ['fix/v114-movie-startup-recovery']
-    paths: ['native-v057/movie-startup.py', 'native-v057/movie-sheet.py', 'native-v057/MovieSelectionSheet.kt.inc', 'native-v057/interflash-v096-premium-blue-latino.py', 'native-v057/interflash-v102-full-carousel.py', 'native-v057/interflash-v103-library-wall.py', '.github/workflows/interflash-v057.yml']
+    paths: ['native-v057/movie-startup-check.py', 'native-v057/movie-startup.py', 'native-v057/movie-sheet.py', 'native-v057/MovieSelectionSheet.kt.inc', 'native-v057/interflash-v096-premium-blue-latino.py', 'native-v057/interflash-v102-full-carousel.py', 'native-v057/interflash-v103-library-wall.py', '.github/workflows/interflash-v057.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -1053,9 +1053,7 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
       - name: Test movie startup watchdog
-        working-directory: native-source/InterFlashTV-OwnTV
-        run: |
-          ./gradlew :OwnTV_Core-main:player-core:testReleaseUnitTest --tests tv.own.owntv.player.FilmWatchdogTest -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
+        run: python3 native-v057/movie-startup-check.py
       - name: Sign APK with permanent release key or prepare offline signing bundle
         id: signing
         env:

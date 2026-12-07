@@ -9,6 +9,50 @@ def esc(v):
     return bs.esc(v)
 
 
+def customer_billing_settings(id):
+    from customer_billing_overrides import FIELDS, parse
+    from zone_cut_scheduler import _zone_join
+    if not base.logged_in():
+        return redirect(url_for('login'))
+    if (session.get('role') or 'ADMIN').upper() != 'ADMIN':
+        return 'Solo el administrador puede cambiar la facturación.', 403
+    c = base.db()
+    try:
+        cu = c.execute('SELECT * FROM customers WHERE id=?', (id,)).fetchone()
+        zone = c.execute(f'SELECT z.* FROM customers cu JOIN zones z ON {_zone_join()} WHERE cu.id=?', (id,)).fetchone()
+        if not cu or not zone:
+            flash('Asigna una zona al cliente antes de personalizar su facturación.')
+            return redirect(url_for('customers'))
+        token = session.setdefault('customer_billing_csrf', secrets.token_urlsafe(32))
+        if request.method == 'POST':
+            if not secrets.compare_digest(request.form.get('csrf', ''), token):
+                return 'Solicitud inválida.', 400
+            c.execute('BEGIN IMMEDIATE')
+            if c.execute("SELECT 1 FROM router_commands WHERE customer_id=? AND action='SUSPEND' AND status IN ('PENDIENTE','EN_PROCESO')", (id,)).fetchone():
+                flash('Hay un corte pendiente o en proceso. Revisa su estado antes de cambiar la configuración.')
+                return redirect(url_for('customer_billing_settings', id=id))
+            try:
+                values = parse(request.form, zone)
+            except ValueError as exc:
+                flash(str(exc))
+            else:
+                assignments = ','.join('override_' + key + '=?' for key in values)
+                c.execute(f'UPDATE customers SET {assignments} WHERE id=?', (*values.values(), id))
+                c.commit()
+                flash('Configuración individual guardada.')
+                return redirect(url_for('customer_profile', id=id))
+        fields = []
+        for key, (kind, label, low, high) in FIELDS.items():
+            value = cu['override_' + key]
+            attrs = f'type="number" min="{low}" max="{high}"' if kind == 'INTEGER' else 'type="time"'
+            fields.append(f'<label>{esc(label)}<input {attrs} name="{key}" value="{esc(value)}"><small>Zona: {esc(zone[key])}</small></label>')
+        body = f'''<div class="head"><div><h1>Facturación individual</h1><p>{esc(cu['name'])} · {esc(zone['name'])}</p></div><a class="btn" href="{url_for('customer_profile',id=id)}">← Volver</a></div>
+        <form class="panel formgrid" method="post"><input type="hidden" name="csrf" value="{esc(token)}"><p class="full">Deja un campo vacío para usar el valor de la zona. El vencimiento nuevo aplica a próximas facturas; las ya emitidas conservan su fecha. El corte se calcula con la fecha de cada factura pendiente.</p>{''.join(fields)}<div class="full"><button class="btn green">Guardar</button></div></form>'''
+        return base.shell('Facturación individual', body, 'customers')
+    finally:
+        c.close()
+
+
 def customer_service_info(id):
     if not base.logged_in(): return redirect(url_for('login'))
     c=base.db(); cu=c.execute('SELECT * FROM customers WHERE id=?',(id,)).fetchone(); zones=c.execute('SELECT * FROM zones WHERE active=1 ORDER BY name').fetchall()
@@ -99,6 +143,7 @@ def role_guard():
 
 
 def setup(app):
+    app.add_url_rule('/customers/<int:id>/billing-settings', endpoint='customer_billing_settings', view_func=customer_billing_settings, methods=['GET','POST'])
     if not any(x[0]=='expenses_page' for x in base.NAV): base.NAV.append(('expenses_page','−','Gastos'))
     if not any(x[0]=='banks_page' for x in base.NAV): base.NAV.append(('banks_page','🏦','Bancos'))
     app.view_functions['payments']=payments_full; app.view_functions['invoice_pay']=invoice_pay_full

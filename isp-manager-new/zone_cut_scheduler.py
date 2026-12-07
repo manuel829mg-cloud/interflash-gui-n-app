@@ -6,6 +6,7 @@ from datetime import date, datetime, time, timedelta
 
 import app as base
 import business_suite as bs
+from customer_billing_overrides import effective
 
 _started = False
 
@@ -163,9 +164,9 @@ def process_zone_cuts(now=None, dry_run=False):
                 cu.status customer_status,
                 z.id zone_id,
                 z.name zone_name,
-                z.cut_days_after,
-                z.cut_time,
-                {'z.suspend_invoice_count' if 'suspend_invoice_count' in _columns(c, 'zones') else '1'} suspend_invoice_count,
+                {effective('cut_days_after')} cut_days_after,
+                {effective('cut_time')} cut_time,
+                {effective('suspend_invoice_count', 'z.suspend_invoice_count' if 'suspend_invoice_count' in _columns(c, 'zones') else '1')} suspend_invoice_count,
                 MIN(i.due_date) oldest_due
             FROM customers cu
             JOIN zones z ON {_zone_join()}
@@ -297,10 +298,10 @@ def run_billing():
                 p.price plan_price,
                 z.id effective_zone_id,
                 z.name effective_zone_name,
-                z.billing_day zone_billing_day,
-                z.invoice_days_before,
-                z.cut_days_after,
-                z.cut_time
+                {effective('billing_day')} zone_billing_day,
+                {effective('invoice_days_before')} invoice_days_before,
+                {effective('cut_days_after')} cut_days_after,
+                {effective('cut_time')} cut_time
             FROM customers cu
             LEFT JOIN plans p ON p.id=cu.plan_id
             LEFT JOIN zones z ON {_zone_join()}

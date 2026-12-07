@@ -210,7 +210,8 @@ def customers_plus():
     overdue_value = request.args.get('overdue')
     overdue_filter = overdue_value in ('1', 'vencida')
     c = base.db()
-    sql = '''SELECT cu.*,p.name plan_name,p.price plan_price,z.name zone_name,
+    from zone_cut_scheduler import _zone_join
+    sql = f'''SELECT cu.*,p.name plan_name,p.price plan_price,z.name zone_name,COALESCE(cu.override_billing_day,z.billing_day,cu.due_day) effective_due_day,
              COALESCE((SELECT SUM(MAX(0, COALESCE(i.amount,0)+COALESCE(i.late_fee,0)-COALESCE((SELECT SUM(py.amount) FROM payments py WHERE py.invoice_id=i.id),0))) FROM invoices i WHERE i.customer_id=cu.id AND UPPER(COALESCE(i.status,'PENDIENTE')) NOT IN ('PAGADA','ANULADA','CANCELADA')),0) debt,
              (SELECT MIN(i.due_date) FROM invoices i WHERE i.customer_id=cu.id AND UPPER(COALESCE(i.status,'PENDIENTE')) NOT IN ('PAGADA','ANULADA','CANCELADA') AND MAX(0, COALESCE(i.amount,0)+COALESCE(i.late_fee,0)-COALESCE((SELECT SUM(py.amount) FROM payments py WHERE py.invoice_id=i.id),0))>0) oldest_due,
              (SELECT MAX(py.paid_at) FROM payments py WHERE py.customer_id=cu.id) last_payment,
@@ -218,7 +219,7 @@ def customers_plus():
              (SELECT od.rx_power FROM onu_devices od WHERE od.customer_id=cu.id ORDER BY od.id DESC LIMIT 1) onu_rx
              FROM customers cu
              LEFT JOIN plans p ON p.id=cu.plan_id
-             LEFT JOIN zones z ON z.id=cu.zone_id
+             LEFT JOIN zones z ON {_zone_join()}
              WHERE COALESCE(cu.status,'ACTIVO')<>'ELIMINADO' '''
     args = []
     if status_filter:
@@ -257,7 +258,7 @@ def customers_plus():
         debt = float(r['debt'] or 0)
         oldest_due = r['oldest_due'] or ''
         overdue = bool(oldest_due and oldest_due < today.isoformat() and debt > 0)
-        due = oldest_due or _due_date_for(r['due_day']).isoformat()
+        due = oldest_due or _due_date_for(r['effective_due_day']).isoformat()
         wa = _phone_wa(r['phone'])
         onu_status = (r['onu_status'] or '').upper()
         onu_bad = onu_status in ('OFFLINE','DOWN','LOS','CAIDA','CAÍDA')
@@ -512,7 +513,8 @@ def _client_traffic_refresh_script(endpoint):
 def customer_profile_plus(id):
     if not base.logged_in(): return redirect(url_for('login'))
     c=base.db()
-    cu=c.execute('''SELECT cu.*,p.name plan_name,p.price plan_price,z.name zone_name FROM customers cu LEFT JOIN plans p ON p.id=cu.plan_id LEFT JOIN zones z ON z.id=cu.zone_id WHERE cu.id=?''',(id,)).fetchone()
+    from zone_cut_scheduler import _zone_join
+    cu=c.execute(f'''SELECT cu.*,p.name plan_name,p.price plan_price,z.name zone_name,COALESCE(cu.override_billing_day,z.billing_day,cu.due_day) effective_due_day FROM customers cu LEFT JOIN plans p ON p.id=cu.plan_id LEFT JOIN zones z ON {_zone_join()} WHERE cu.id=?''',(id,)).fetchone()
     if not cu:
         c.close(); return redirect(url_for('customers'))
     inv=c.execute('SELECT * FROM invoices WHERE customer_id=? ORDER BY id DESC LIMIT 12',(id,)).fetchall()
@@ -554,7 +556,7 @@ def customer_profile_plus(id):
 
     active_names={cu['pppoe']} if active else set(); disabled={cu['pppoe']: str(secret['disabled'] or '').lower() in ('yes','true','1')} if secret and cu['pppoe'] else {}
     state, state_cls=_real_state(cu,active_names,disabled)
-    due=oldest or _due_date_for(cu['due_day']).isoformat(); overdue=bool(oldest and oldest < date.today().isoformat() and debt>0)
+    due=oldest or _due_date_for(cu['effective_due_day']).isoformat(); overdue=bool(oldest and oldest < date.today().isoformat() and debt>0)
     wa=_phone_wa(cu['phone'])
     plan_opts=''.join(f'<option value="{p["id"]}" {"selected" if str(cu["plan_id"] or "")==str(p["id"]) else ""}>{esc(p["name"])} · {p["download_mbps"]}/{p["upload_mbps"]} Mbps · RD${p["price"]:,.0f}</option>' for p in plans)
     profile_names=[x['name'] for x in profiles]
@@ -609,7 +611,9 @@ def customer_profile_plus(id):
     portal_url=url_for('customer_portal',token=portal['token'],_external=True) if portal and portal['enabled'] else ''
     portal_html=(f'<a class="btn" href="{esc(portal_url)}" target="_blank" rel="noopener noreferrer">Abrir portal del cliente</a>' if portal_url else '')+f'<form method="post" action="{url_for("portal_toggle",id=id)}"><button class="btn">{"Renovar enlace del portal" if portal_url else "Activar portal del cliente"}</button></form>'
 
+    billing_btn = f'<a class="btn" href="{url_for("customer_billing_settings",id=id)}">Facturación individual · día {esc(cu["effective_due_day"])}</a>' if cu['zone_name'] and (session.get('role') or 'ADMIN').upper() == 'ADMIN' else ''
     body=f'''<style>.profile-kpis{{display:grid;grid-template-columns:repeat(5,minmax(140px,1fr));gap:10px}}.mini{{background:#0d1a29;border:1px solid #22374e;border-radius:11px;padding:13px}}.mini small{{display:block;color:#89a0b7;text-transform:uppercase;font-weight:800;font-size:10px}}.mini b{{display:block;font-size:19px;margin-top:5px}}.actionline{{display:flex;gap:7px;flex-wrap:wrap;align-items:center}}.split2{{display:grid;grid-template-columns:1fr 1fr;gap:14px}}@media(max-width:1000px){{.profile-kpis{{grid-template-columns:repeat(2,1fr)}}.split2{{grid-template-columns:1fr}}}}</style>
+    {billing_btn}
     <div class="head"><div><h1>{esc(cu['name'])}</h1><p>{esc(cu['code'])} · {esc(cu['pppoe'] or 'Sin PPPoE')} · {esc(cu['zone_name'] or cu['zone'] or 'Sin zona')}</p></div><div class="actionline"><a class="btn" href="{url_for('customers')}">← Clientes</a><a class="btn" href="#client-traffic">Tráfico</a>{wa_btn}{portal_html}<a class="btn blue" href="{url_for('customer_edit',id=id)}">Editar</a></div></div>
     <div class="profile-kpis"><div class="mini"><small>PPPoE real</small><b><span class="tag {state_cls}">{esc(state)}</span></b><span class="muted">{esc(active['address'] if active else cu['ip_address'] or '-')}</span></div><div class="mini"><small>Deuda</small><b style="color:{'#ff7b86' if debt else '#57e6a0'}">RD${debt:,.0f}</b><span class="muted">{'Vencida' if overdue else 'Pendiente' if debt else 'Al día'}</span></div><div class="mini"><small>Vencimiento</small><b>{esc(due)}</b><span class="muted">Día {esc(cu['due_day'])}</span></div><div class="mini"><small>Último pago</small><b>{esc((last_payment or '-')[:10])}</b><span class="muted">{esc(cu['plan_name'] or '-')}</span></div><div class="mini"><small>ONU / ONT</small><b><span class="tag {onu_cls}">{esc(onu_state)}</span></b><span class="muted">RX {esc(onu_latest['rx_power'] if onu_latest else '-')}</span></div></div>
     <div class="panel"><div class="actionline"><form method="post" action="{url_for('customer_service_action',id=id,action=service_action)}"><button class="btn {'green' if service_action=='REACTIVATE' else ''}" onclick="return confirm('¿{service_label} este cliente?')">{service_label}</button></form><form method="post" action="{url_for('restart_pppoe',id=id)}"><button class="btn" onclick="return confirm('¿Reiniciar la sesión PPPoE de este cliente?')">Reiniciar PPPoE</button></form><a class="btn" href="{url_for('promise_new',customer_id=id)}">Promesa de pago</a><a class="btn" href="{url_for('customer_service_info',id=id)}">Servicio / mapa</a></div></div>

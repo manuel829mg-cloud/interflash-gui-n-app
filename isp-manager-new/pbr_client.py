@@ -2,7 +2,7 @@ import math
 import os, hmac, json, base64, hashlib
 from datetime import date, datetime
 from html import escape
-from flask import request, redirect, url_for, flash, jsonify
+from flask import request, redirect, url_for, flash, jsonify, session
 from cryptography.fernet import Fernet
 import app as base
 
@@ -328,8 +328,11 @@ def customer_edit_pbr(id):
         except Exception: pass
         flash('Cliente actualizado.' + (' ' + ' · '.join(notes) if notes else ''))
         return redirect(url_for('customer_edit',id=id))
+    from zone_cut_scheduler import _zone_join
+    has_zone = c.execute(f'SELECT 1 FROM customers cu JOIN zones z ON {_zone_join()} WHERE cu.id=?', (id,)).fetchone()
     c.close()
-    body=f'<div class="head"><div><h1>Editar cliente</h1><p>{esc(row["code"] or "")} · {esc(row["name"])}</p></div><a class="btn" href="{url_for("customers")}">Volver</a></div>{customer_form(row)}'
+    billing_link = f'<a class="btn blue" href="{url_for("customer_billing_settings",id=id)}">Facturación individual</a>' if has_zone and (session.get('role') or 'ADMIN').upper() == 'ADMIN' else ''
+    body=f'<div class="head"><div><h1>Editar cliente</h1><p>{esc(row["code"] or "")} · {esc(row["name"])}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">{billing_link}<a class="btn" href="{url_for("customers")}">Volver</a></div></div>{customer_form(row)}'
     return base.shell('Editar cliente',body,'customers')
 
 

@@ -56,12 +56,16 @@ class CustomerBillingTests(unittest.TestCase):
             session['role'] = 'ADMIN'
         path = '/customers/1/billing-settings'
         self.assertEqual(client.get(path).status_code, 200)
+        self.assertIn('Facturación individual'.encode(), client.get('/customers/1/edit').data)
+        self.assertIn(b'2:00 PM', client.get(path).data)
+        self.assertIn(b'Editar cliente', client.get(path).data)
         with client.session_transaction() as session:
             csrf = session['customer_billing_csrf']
         self.assertEqual(client.post(path, data={'billing_day':'8'}).status_code, 400)
-        self.assertEqual(client.post(path, data={'csrf':csrf,'billing_day':'8','cut_days_after':'0'}).status_code, 302)
+        self.assertEqual(client.post(path, data={'csrf':csrf,'billing_day':'8','cut_days_after':'0','cut_time':'2:30 PM'}).status_code, 302)
         c = base.db()
         self.assertEqual(tuple(c.execute('SELECT override_billing_day,override_cut_days_after FROM customers WHERE id=1').fetchone()), (8,0))
+        self.assertEqual(c.execute('SELECT override_cut_time FROM customers WHERE id=1').fetchone()[0], '14:30')
         self.assertIsNone(c.execute('SELECT override_billing_day FROM customers WHERE id=2').fetchone()[0])
         c.close()
         self.assertEqual(client.post(path, data={'csrf':csrf}).status_code, 302)

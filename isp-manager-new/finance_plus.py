@@ -10,7 +10,7 @@ def esc(v):
 
 
 def customer_billing_settings(id):
-    from customer_billing_overrides import FIELDS, parse
+    from customer_billing_overrides import FIELDS, parse, display_time
     from zone_cut_scheduler import _zone_join
     if not base.logged_in():
         return redirect(url_for('login'))
@@ -44,9 +44,11 @@ def customer_billing_settings(id):
         fields = []
         for key, (kind, label, low, high) in FIELDS.items():
             value = cu['override_' + key]
-            attrs = f'type="number" min="{low}" max="{high}"' if kind == 'INTEGER' else 'type="time"'
-            fields.append(f'<label>{esc(label)}<input {attrs} name="{key}" value="{esc(value)}"><small>Zona: {esc(zone[key])}</small></label>')
-        body = f'''<div class="head"><div><h1>Facturación individual</h1><p>{esc(cu['name'])} · {esc(zone['name'])}</p></div><a class="btn" href="{url_for('customer_profile',id=id)}">← Volver</a></div>
+            attrs = f'type="number" min="{low}" max="{high}"' if kind == 'INTEGER' else 'type="text" placeholder="Ej. 2:00 PM" maxlength="8"'
+            shown = display_time(value) if kind == 'TEXT' else value
+            zone_value = display_time(zone[key]) if kind == 'TEXT' else zone[key]
+            fields.append(f'<label>{esc(label)}<input {attrs} name="{key}" value="{esc(shown)}"><small>Zona: {esc(zone_value)}</small></label>')
+        body = f'''<div class="head"><div><h1>Facturación individual</h1><p>{esc(cu['name'])} · {esc(zone['name'])} · Hora de República Dominicana (AM/PM)</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn blue" href="{url_for('customer_edit',id=id)}">Editar cliente</a><a class="btn" href="{url_for('customer_profile',id=id)}">← Volver</a></div></div>
         <form class="panel formgrid" method="post"><input type="hidden" name="csrf" value="{esc(token)}"><p class="full">Deja un campo vacío para usar el valor de la zona. El vencimiento nuevo aplica a próximas facturas; las ya emitidas conservan su fecha. El corte se calcula con la fecha de cada factura pendiente.</p>{''.join(fields)}<div class="full"><button class="btn green">Guardar</button></div></form>'''
         return base.shell('Facturación individual', body, 'customers')
     finally:

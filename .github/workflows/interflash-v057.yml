@@ -1086,7 +1086,7 @@ jobs:
               androidx.compose.runtime.SideEffect {
                   tv.own.owntv.InterFlashTechDialog.onExitClientMode = {
                       InterFlashClientMode.administrator = true
-                      if (playerMode == PlayerMode.FULLSCREEN) dockPlayer()
+                      if (playerMode == PlayerMode.FULLSCREEN) exitPlayer()
                       onSelectSection(MainSection.HOME)
                       scope.launch {
                           withFrameNanos { }

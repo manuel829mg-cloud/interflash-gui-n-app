@@ -46,8 +46,13 @@ replace_once(
                                                     }""",
 )
 replace_once(
-    "                            val entry = if (next < rowCount) titles[startIndex + next] else moreMovies.getOrNull(next - rowCount)",
-    "                            val entry = if (next < rowCount) titles.peek(startIndex + next) else moreMovies.getOrNull(next - rowCount)",
+    """                            val entry = if (next < rowCount) titles[startIndex + next] else moreMovies.getOrNull(next - rowCount)
+                            val art = entry?.let(poster)""",
+    """                            val entry = if (next < rowCount) titles.peek(startIndex + next) else moreMovies.getOrNull(next - rowCount)
+                            val loadedArt = entry?.let(poster)
+                            var savedArt by remember(category.item.key, next) { mutableStateOf<String?>(null) }
+                            if (loadedArt != null && loadedArt != savedArt) SideEffect { savedArt = loadedArt }
+                            val art = loadedArt ?: savedArt""",
 )
 replace_once(
     "                            val item = (if (sourceIndex < rowCount) titles[startIndex + sourceIndex]",

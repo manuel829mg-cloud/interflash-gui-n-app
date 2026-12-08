@@ -21,15 +21,15 @@ with tempfile.TemporaryDirectory() as temp:
 
 suspend fun main() {
     val slow = FilmWatchdog.Tick(
-        now = 100_000L, elapsedMs = 29_000L, heightPx = 0, positionMs = 0,
+        now = 100_000L, elapsedMs = 11_000L, heightPx = 0, positionMs = 0,
         playing = true, buffering = true, fileLoaded = false, decoderHadTime = false,
         noVideoTrack = false, sessionRefused = false, archive = false,
         triedFrozenReset = false, triedOpenReset = false, movieStartup = true,
     )
     suspend fun step(tick: FilmWatchdog.Tick) = FilmWatchdog().step(tick) { true }
     check(step(slow) == FilmWatchdog.Step.WAIT)
-    check(step(slow.copy(elapsedMs = 30_001L)) == FilmWatchdog.Step.OPEN_RESET)
-    check(step(slow.copy(elapsedMs = 30_001L, triedOpenReset = true)) == FilmWatchdog.Step.OPEN_AGAIN)
+    check(step(slow.copy(elapsedMs = 12_001L)) == FilmWatchdog.Step.OPEN_RESET)
+    check(step(slow.copy(elapsedMs = 12_001L, triedOpenReset = true)) == FilmWatchdog.Step.OPEN_AGAIN)
     check(step(slow.copy(elapsedMs = 40_001L, heightPx = 720)) == FilmWatchdog.Step.FROZEN_RESET)
     check(step(slow.copy(elapsedMs = 40_001L, heightPx = 720, triedFrozenReset = true)) == FilmWatchdog.Step.FROZEN_AGAIN)
     check(step(slow.copy(elapsedMs = 10_001L, movieStartup = false)) == FilmWatchdog.Step.OPEN_RESET)

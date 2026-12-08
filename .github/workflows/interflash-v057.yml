@@ -1,7 +1,7 @@
-name: Inter Flash TV 1.14 - Selección y reparto de películas
+name: Inter Flash TV 1.17 - Salir del modo cliente
 on:
   push:
-    branches: ['fix/v114-movie-startup-recovery']
+    branches: ['fix/v117-client-mode-menu']
     paths: ['native-v057/movie-startup.py', 'native-v057/movie-sheet.py', 'native-v057/MovieSelectionSheet.kt.inc', 'native-v057/interflash-v096-premium-blue-latino.py', 'native-v057/interflash-v102-full-carousel.py', 'native-v057/interflash-v103-library-wall.py', '.github/workflows/interflash-v057.yml']
   workflow_dispatch:
 permissions:
@@ -1044,11 +1044,79 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Simplify the PIN-protected technician menu
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("native-source/InterFlashTV-OwnTV/app/src/main")
+          app = root / "java/tv/own/owntv"
+
+          dialog_path = app / "InterFlashTechDialog.kt"
+          dialog = dialog_path.read_text(encoding="utf-8")
+          start = dialog.index('        addOption(activity.getString(R.string.if_tech_go_home))')
+          end = dialog.index('        fun enterDigit(value: String)', start)
+          dialog = dialog[:start] + '''        addOption(activity.getString(R.string.if_tech_leave_client_mode)) {
+                      onExitClientMode?.invoke()
+                      dialog.dismiss()
+                  }
+
+          ''' + dialog[end:]
+          dialog = dialog.replace(
+              'internal object InterFlashTechDialog {',
+              'internal object InterFlashTechDialog {\n    var onExitClientMode: (() -> Unit)? = null\n',
+              1,
+          )
+          dialog = dialog.replace('message.text = activity.getString(R.string.if_tech_options)', 'message.visibility = View.GONE', 1)
+          for unused in ('android.content.Intent', 'android.graphics.drawable.ColorDrawable', 'android.provider.Settings', 'android.view.ViewGroup'):
+              if unused.rsplit(".", 1)[-1] == "ColorDrawable" and 'ColorDrawable(' in dialog:
+                  continue
+              if unused.rsplit(".", 1)[-1] == "ViewGroup" and 'ViewGroup.' in dialog:
+                  continue
+              dialog = dialog.replace(f'import {unused}\n', '', 1)
+          dialog_path.write_text(dialog, encoding="utf-8")
+
+          shell_path = app / "features/shell/OwnTVShell.kt"
+          shell = shell_path.read_text(encoding="utf-8")
+          anchor = '    val interFlashLiveBackground = selectedSection == MainSection.LIVE_TV'
+          assert shell.count(anchor) == 1
+          shell = shell.replace(anchor, '''    androidx.compose.runtime.DisposableEffect(Unit) {
+                  onDispose { tv.own.owntv.InterFlashTechDialog.onExitClientMode = null }
+              }
+              androidx.compose.runtime.SideEffect {
+                  tv.own.owntv.InterFlashTechDialog.onExitClientMode = {
+                      InterFlashClientMode.administrator = true
+                      if (playerMode == PlayerMode.FULLSCREEN) dockPlayer()
+                      onSelectSection(MainSection.HOME)
+                      scope.launch {
+                          withFrameNanos { }
+                          focusRail()
+                      }
+                  }
+              }
+          ''' + anchor, 1)
+          shell_path.write_text(shell, encoding="utf-8")
+
+          for folder in ('values', 'values-es'):
+              strings = root / 'res' / folder / 'strings_interflash_tech.xml'
+              original = strings.read_text(encoding="utf-8")
+              original = original.replace(
+                  '</resources>',
+                  '    <string name="if_tech_leave_client_mode">Salir del modo cliente</string>\n</resources>',
+                  1,
+              )
+              strings.write_text(original, encoding="utf-8")
+
+          assert dialog.count('        addOption(') == 1
+          assert 'if (authorized) action()' in dialog
+          assert 'if (pin.toString() == TECH_PIN)' in dialog
+          assert 'InterFlashClientMode.administrator = true' in shell
+          PY
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '114'
-          VERSION_NAME: '1.14'
+          VERSION_CODE: '117'
+          VERSION_NAME: '1.17'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -1071,31 +1139,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='114' versionName='1.14'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='117' versionName='1.17'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.14-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.17-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.14-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.14-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.17-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.17-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v1.14-INSTALABLE-MENU
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.14-INSTALABLE.apk
+          name: InterFlashTV-v1.17-INSTALABLE-MENU
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.17-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v1.14-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v1.17-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2

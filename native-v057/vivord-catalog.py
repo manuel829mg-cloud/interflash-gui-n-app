@@ -41,7 +41,7 @@ replace(gate, "    private suspend fun importCatalog", """    suspend fun syncVi
         val file = java.io.File(appContext.filesDir, "VivoRD.m3u8")
         val source = sources.observeSources(profile).first().firstOrNull { it.url == file.absolutePath }
         val revisionKey = "vivord_catalog_revision_" + profile
-        if (source?.lastSyncAt != null && file.isFile && prefs.getInt(revisionKey, 0) == 1) return
+        if (source?.lastSyncAt != null && file.isFile && prefs.getInt(revisionKey, 0) == 2) return
         val atomic = android.util.AtomicFile(file)
         val output = atomic.startWrite()
         try {
@@ -53,8 +53,8 @@ replace(gate, "    private suspend fun importCatalog", """    suspend fun syncVi
         }
         val playlist = source ?: sources.addM3uSource(profile, "VivoRD", file.absolutePath)
         importCatalog(playlist)
-        if (prefs.getInt(revisionKey, 0) == 0) settings.setDefaultSource(-1L)
-        check(prefs.edit().putInt(revisionKey, 1).commit())
+        settings.setDefaultSource(-1L)
+        check(prefs.edit().putInt(revisionKey, 2).commit())
     }
 
     private suspend fun importCatalog""")
@@ -67,12 +67,35 @@ replace(vm, "tv.own.owntv.interflash.DominicanChannelNumbers.known(it.name) == n
                     else tv.own.owntv.interflash.DominicanChannelNumbers.known(it.name) == number""")
 replace(vm, "tv.own.owntv.interflash.DominicanChannelNumbers.known(it.name) == null &&", "it.categoryId !in vivoIds && tv.own.owntv.interflash.DominicanChannelNumbers.known(it.name) == null &&")
 
+# Keep the original stored group so bookmarks and saved category IDs survive.
+replace(vm, "val orderedFolders = folders.sortedBy { if (isDominicanFolder(it.displayName)) 0 else 1 }",
+        """fun isVivoRD(id: Long?) = id?.let(categoriesById::get)?.name == "VivoRD"
+                val orderedFolders = folders.sortedBy {
+                    when {
+                        isVivoRD(it.categoryId) -> 0
+                        isDominicanFolder(it.displayName) -> 1
+                        else -> 2
+                    }
+                }""")
+replace(vm, "railWithCatchup(catchupCount > 0) + orderedFolders.map { e ->",
+        "val folderItems = orderedFolders.map { e ->")
+replace(vm, "title = e.displayName,",
+        "title = if (isVivoRD(e.categoryId)) appContext.getString(tv.own.owntv.R.string.vivord_source) else e.displayName,")
+replace(vm, "?.let(multiSourceNames::get),\n                    )\n                }",
+        """?.let(multiSourceNames::get),
+                    )
+                }
+                val (pinned, otherFolders) = folderItems.partition { item ->
+                    isVivoRD((item.key as? LiveKey.Folder)?.id)
+                }
+                pinned + railWithCatchup(catchupCount > 0) + otherFolders""")
+
 # The playlist fixes the category's stored name. Use a string resource for the
 # source label and register the persisted category, file and preference keys.
 replace(gate, 'sources.addM3uSource(profile, "VivoRD", file.absolutePath)',
-        'sources.addM3uSource(profile, appContext.getString(R.string.vivord_source), file.absolutePath)')
+        'sources.addM3uSource(profile, appContext.getString(tv.own.owntv.R.string.vivord_source), file.absolutePath)')
 strings = main / "res/values/vivord_strings.xml"
-strings.write_text('<resources><string name="vivord_source" translatable="false">VivoRD</string></resources>\n')
+strings.write_text('<resources><string name="vivord_source" translatable="false">Canales dominicanos en vivo</string></resources>\n')
 
 import subprocess
 app = main.parents[2]
@@ -84,3 +107,12 @@ for path, literal, category in [
     subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
                     "--path", str(path.relative_to(app)), "--text", literal, "--category", category],
                    cwd=app, check=True)
+
+core = Path("native-source/OwnTV_Core-main")
+sync = core / "core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt"
+replace(sync, "val renumbered = PlaylistNumbering.apply(channelDao, s.id, providerNumbered, unnumberedKeys)",
+        """val renumbered = if (isLocal && s.url.endsWith("/VivoRD.m3u8")) 0
+                else PlaylistNumbering.apply(channelDao, s.id, providerNumbered, unnumberedKeys)""")
+subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
+                "--path", str(sync.relative_to(core)), "--text", "/VivoRD.m3u8", "--category", "file-path"],
+               cwd=core, check=True)

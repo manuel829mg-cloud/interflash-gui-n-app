@@ -66,3 +66,21 @@ replace(vm, ".filter { isDominicanFolder(it.name) }\n                    .map { 
 replace(vm, "tv.own.owntv.interflash.DominicanChannelNumbers.known(it.name) == number", """if (it.categoryId in vivoIds) it.number == number
                     else tv.own.owntv.interflash.DominicanChannelNumbers.known(it.name) == number""")
 replace(vm, "tv.own.owntv.interflash.DominicanChannelNumbers.known(it.name) == null &&", "it.categoryId !in vivoIds && tv.own.owntv.interflash.DominicanChannelNumbers.known(it.name) == null &&")
+
+# The playlist fixes the category's stored name. Use a string resource for the
+# source label and register the persisted category, file and preference keys.
+replace(gate, 'sources.addM3uSource(profile, "VivoRD", file.absolutePath)',
+        'sources.addM3uSource(profile, appContext.getString(R.string.vivord_source), file.absolutePath)')
+strings = main / "res/values/vivord_strings.xml"
+strings.write_text('<resources><string name="vivord_source" translatable="false">VivoRD</string></resources>\n')
+
+import subprocess
+app = main.parents[2]
+for path, literal, category in [
+    (vm, "VivoRD", "protocol"),
+    (gate, "VivoRD.m3u8", "file-path"),
+    (gate, "vivord_catalog_revision_", "preference-key"),
+]:
+    subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
+                    "--path", str(path.relative_to(app)), "--text", literal, "--category", category],
+                   cwd=app, check=True)

@@ -1,0 +1,400 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="vivord.megavision-tv" tvg-name="MegaVisión TV" tvg-chno="2" tvg-logo="https://vivord.tv/images/channels/megavision-tv.png" group-title="VivoRD",MegaVisión TV
+http://server3.prostudionetwork.com:1943/megavision/MV/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.maimon-tv-canal-3" tvg-name="Maimon TV Canal 3" tvg-chno="3" tvg-logo="https://vivord.tv/images/channels/maimon-tv-canal-3.png" group-title="VivoRD",Maimon TV Canal 3
+https://tele-stream.telecasa.net/live/st3/maimontv-hd/index.m3u8
+#EXTINF:-1 tvg-id="vivord.canal-4-rd" tvg-name="Canal 4 RD" tvg-chno="4" tvg-logo="https://vivord.tv/images/channels/canal-4-rd.png" group-title="VivoRD",Canal 4 RD
+https://cdn.protvradiostream.com/canal4rd-1/ngrp:canal4rd-1_all/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.telemicro" tvg-name="Telemicro" tvg-chno="5" tvg-logo="https://vivord.tv/images/channels/telemicro.png" group-title="VivoRD",Telemicro
+#EXTVLCOPT:http-referrer=https://telemicro.com.do/players/5tv/index_pc.php
+https://live2.telemicro.com.do/live/55/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.el-seis-6" tvg-name="El Seis 6" tvg-chno="6" tvg-logo="https://vivord.tv/images/channels/el-seis-6.png" group-title="VivoRD",El Seis 6
+https://stream.elseis.do/canal6/live_1080.m3u8
+#EXTINF:-1 tvg-id="vivord.antena-7" tvg-name="Antena 7" tvg-chno="7" tvg-logo="https://vivord.tv/images/channels/antena-7.png" group-title="VivoRD",Antena 7
+https://ddycmnicl95kp.cloudfront.net/live/1odfmwd056bc/master.m3u8
+#EXTINF:-1 tvg-id="vivord.color-vision" tvg-name="Color Vision" tvg-chno="9" tvg-logo="https://vivord.tv/images/channels/color-vision.png" group-title="VivoRD",Color Vision
+https://cdn4.wind.do/streams/colorvision/colorvision_master.m3u8
+#EXTINF:-1 tvg-id="vivord.tele-antillas" tvg-name="Tele Antillas" tvg-chno="10" tvg-logo="https://vivord.tv/images/channels/tele-antillas.png" group-title="VivoRD",Tele Antillas
+https://hls.tvabierta.net/hls/010.m3u8
+#EXTINF:-1 tvg-id="vivord.telesistema-11" tvg-name="Telesistema 11" tvg-chno="11" tvg-logo="https://vivord.tv/images/channels/telesistema-11.png" group-title="VivoRD",Telesistema 11
+https://cdn4.wind.do/streams/telesistema/telesistema_master.m3u8
+#EXTINF:-1 tvg-id="vivord.teleunion-canal-12" tvg-name="Teleunión Canal 12" tvg-chno="12" tvg-logo="https://vivord.tv/images/channels/teleunion-canal-12.png" group-title="VivoRD",Teleunión Canal 12
+#EXTVLCOPT:http-referrer=https://teleuniontvrd.com/portal/
+http://server2grupocam.com:1945/teleunion/TU/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.telecentro" tvg-name="Telecentro" tvg-chno="13" tvg-logo="https://vivord.tv/images/channels/telecentro.png" group-title="VivoRD",Telecentro
+#EXTVLCOPT:http-referrer=https://telemicro.com.do/players/13tv/index_pc.php
+https://live2.telemicro.com.do/live/telecentrocast_1080p/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.canal-catorce" tvg-name="Canal Catorce" tvg-chno="14" tvg-logo="https://vivord.tv/images/channels/canal-catorce.png" group-title="VivoRD",Canal Catorce
+https://stream.haislin.com/14tv/index.m3u8
+#EXTINF:-1 tvg-id="vivord.digital-15" tvg-name="Digital 15" tvg-chno="15" tvg-logo="https://vivord.tv/images/channels/digital-15.png" group-title="VivoRD",Digital 15
+#EXTVLCOPT:http-referrer=https://telemicro.com.do/players/15tv/index_pc.php
+https://live2.telemicro.com.do/live/digital15cast_1080p/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.noticias-16" tvg-name="Noticias 16" tvg-chno="16" tvg-logo="https://vivord.tv/images/channels/noticias-16.png" group-title="VivoRD",Noticias 16
+https://edge.essastream.com/noticias16/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.canal-17-rtvd" tvg-name="Canal 17 RTVD" tvg-chno="17" tvg-logo="https://vivord.tv/images/channels/canal-17-rtvd.png" group-title="VivoRD",Canal 17 RTVD
+https://cdn.protvradiostream.com/rtvd17/ngrp:rtvd17_all/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.ame-47" tvg-name="Ame 47" tvg-chno="18" tvg-logo="https://vivord.tv/images/channels/ame-47.png" group-title="VivoRD",Ame 47
+https://ss2.tvrdomi.com:1936/ame47/ame47/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.cinevision-canal-19" tvg-name="Cinevision Canal 19" tvg-chno="19" tvg-logo="https://vivord.tv/images/channels/cinevision-canal-19.png" group-title="VivoRD",Cinevision Canal 19
+https://5790d294af2dc.streamlock.net/tvhdlive/tvhdlive/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.antena-21" tvg-name="Antena 21" tvg-chno="21" tvg-logo="https://vivord.tv/images/channels/antena-21.png" group-title="VivoRD",Antena 21
+https://d2b5h5wyivfnfl.cloudfront.net/live/5365fbe2-4961-4e49-91bb-167328524f39/ts:abr.m3u8
+#EXTINF:-1 tvg-id="vivord.telefuturo" tvg-name="Telefuturo" tvg-chno="23" tvg-logo="https://vivord.tv/images/channels/telefuturo.png" group-title="VivoRD",Telefuturo
+https://hls.tvabierta.net/hls/023.m3u8
+#EXTINF:-1 tvg-id="vivord.cdn-deportes" tvg-name="CDN Deportes" tvg-chno="25" tvg-logo="https://vivord.tv/images/channels/cdn-deportes.png" group-title="VivoRD",CDN Deportes
+https://hls.tvabierta.net/hls/036.m3u8
+#EXTINF:-1 tvg-id="vivord.rnn" tvg-name="RNN Canal 27" tvg-chno="27" tvg-logo="https://vivord.tv/images/channels/rnn.png" group-title="VivoRD",RNN Canal 27
+https://2-fss-2.streamhoster.com/pl_138/206532-6829902-1/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.galaxiateve" tvg-name="GalaxiATeVe" tvg-chno="28" tvg-logo="https://vivord.tv/images/channels/galaxiateve.png" group-title="VivoRD",GalaxiATeVe
+https://streaming.grupomediosdelnorte.com:19360/galaxiateve/galaxiateve.m3u8
+#EXTINF:-1 tvg-id="vivord.teleuniverso" tvg-name="Teleuniverso" tvg-chno="29" tvg-logo="https://vivord.tv/images/channels/teleuniverso.png" group-title="VivoRD",Teleuniverso
+https://hls.tvabierta.net/hls/029.m3u8
+#EXTINF:-1 tvg-id="vivord.vtv-canal-32" tvg-name="VTV Canal 32" tvg-chno="32" tvg-logo="https://vivord.tv/images/channels/vtv-canal-32.png" group-title="VivoRD",VTV Canal 32
+https://edge.livestreaminggroup.info/vtv32live/index.m3u8
+#EXTINF:-1 tvg-id="vivord.super-canal" tvg-name="Super Canal" tvg-chno="33" tvg-logo="https://vivord.tv/images/channels/super-canal.png" group-title="VivoRD",Super Canal
+https://cnn.hostlagarto.com/supercanalhd/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.telecontacto" tvg-name="Telecontacto" tvg-chno="35" tvg-logo="https://vivord.tv/images/channels/telecontacto.png" group-title="VivoRD",Telecontacto
+https://streaming.grupomediosdelnorte.com:19360/telecontacto/telecontacto.m3u8
+#EXTINF:-1 tvg-id="vivord.cdn" tvg-name="CDN" tvg-chno="37" tvg-logo="https://vivord.tv/images/channels/cdn.png" group-title="VivoRD",CDN
+http://187.245.231.226:8000/play/a0ss/index.m3u8
+#EXTINF:-1 tvg-id="vivord.coral-39" tvg-name="Coral 39" tvg-chno="39" tvg-logo="https://vivord.tv/images/channels/coral-39.png" group-title="VivoRD",Coral 39
+https://hls.tvabierta.net/hls/039.m3u8
+#EXTINF:-1 tvg-id="vivord.televida" tvg-name="Televida" tvg-chno="41" tvg-logo="https://vivord.tv/images/channels/televida.png" group-title="VivoRD",Televida
+https://fox.hostlagarto.com:8081/televida/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.romana-tv-canal-42" tvg-name="Romana TV Canal 42" tvg-chno="42" tvg-logo="https://vivord.tv/images/channels/romana-tv-canal-42.png" group-title="VivoRD",Romana TV Canal 42
+https://videoserver.tmcreativos.com:19360/cvmhbyrcat/cvmhbyrcat.m3u8
+#EXTINF:-1 tvg-id="vivord.tele-ola-44" tvg-name="Tele Ola 44" tvg-chno="44" tvg-logo="https://vivord.tv/images/channels/tele-ola-44.png" group-title="VivoRD",Tele Ola 44
+https://teleola.ddns.net/hls/stream.m3u8
+#EXTINF:-1 tvg-id="vivord.delta-tv-canal-50" tvg-name="Delta TV Canal 50" tvg-chno="50" tvg-logo="https://vivord.tv/images/channels/delta-tv-canal-50.png" group-title="VivoRD",Delta TV Canal 50
+https://fox.hostlagarto.com:8081/deltatv50/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.la-voz-de-maria" tvg-name="La Voz de María" tvg-chno="53" tvg-logo="https://vivord.tv/images/channels/la-voz-de-maria.png" group-title="VivoRD",La Voz de María
+https://live.lavozdemaria.com:3436/live/lavozdemarialive.m3u8
+#EXTINF:-1 tvg-id="vivord.super-tv-55" tvg-name="Super TV 55" tvg-chno="55" tvg-logo="https://vivord.tv/images/channels/super-tv-55.png" group-title="VivoRD",Super TV 55
+https://ss2.tvrdomi.com:1936/supertv55/supertv55/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.canal-56" tvg-name="Canal 56" tvg-chno="56" tvg-logo="https://vivord.tv/images/channels/canal-56.png" group-title="VivoRD",Canal 56
+https://vdopanel.jlahozconsulting.com/p/3124/hybrid/play.m3u8
+#EXTINF:-1 tvg-id="vivord.digital-vision-63" tvg-name="Digital Vision 63" tvg-chno="63" tvg-logo="https://vivord.tv/images/channels/digital-vision-63.png" group-title="VivoRD",Digital Vision 63
+https://ss2.tvrdomi.com:1936/digitalvision/digitalvision/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.canal-del-sol" tvg-name="Canal del Sol" tvg-chno="65" tvg-logo="https://vivord.tv/images/channels/canal-del-sol.png" group-title="VivoRD",Canal del Sol
+https://stream.canaldelsol.com/sol26/live_1080.m3u8
+#EXTINF:-1 tvg-id="vivord.rnn2-canal-67" tvg-name="RNN2 Canal 67" tvg-chno="67" tvg-logo="https://vivord.tv/images/channels/rnn2-canal-67.png" group-title="VivoRD",RNN2 Canal 67
+https://2-fss-2.streamhoster.com/pl_138/206532-6829912-1/chunklist.m3u8
+#EXTINF:-1 tvg-id="vivord.carivision" tvg-name="Carivision" tvg-chno="70" tvg-logo="https://vivord.tv/images/channels/carivision.png" group-title="VivoRD",Carivision
+https://ss2.tvrdomi.com:1936/carivision/carivision/chunklist_w1031432259.m3u8
+#EXTINF:-1 tvg-id="vivord.entelevision" tvg-name="EN Televisión" tvg-chno="72" tvg-logo="https://vivord.tv/images/channels/entelevision.png" group-title="VivoRD",EN Televisión
+https://tv.livestreaminggroup.info:3985/live/entelevisionlive.m3u8
+#EXTINF:-1 tvg-id="vivord.hilando-fino-tv" tvg-name="Hilando Fino TV" tvg-chno="77" tvg-logo="https://vivord.tv/images/channels/hilando-fino-tv.png" group-title="VivoRD",Hilando Fino TV
+https://stream1.28tv.online/HilandoFinoTvcanal77/index.m3u8
+#EXTINF:-1 tvg-id="vivord.nexxo-tv" tvg-name="Nexxo TV" tvg-chno="99" tvg-logo="https://vivord.tv/images/channels/nexxo-tv.png" group-title="VivoRD",Nexxo TV
+https://5790d294af2dc.streamlock.net/Nexxo/Nexxo/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.acento-tv" tvg-name="Acento TV" tvg-chno="201" tvg-logo="https://vivord.tv/images/channels/acento-tv.png" group-title="VivoRD",Acento TV
+#EXTVLCOPT:http-referrer=https://acentotv01.streamprolive.com/i/cp/hls/player.html
+https://acentotv01.streamprolive.com/hls/live.m3u8
+#EXTINF:-1 tvg-id="vivord.adoram-tv" tvg-name="Adoram TV" tvg-chno="202" tvg-logo="https://vivord.tv/images/channels/adoram-tv.png" group-title="VivoRD",Adoram TV
+https://183.giatvcdn.com/giatv/giatv-adoram/adoram/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.aguila-tv" tvg-name="Águila TV" tvg-chno="203" tvg-logo="https://vivord.tv/images/channels/aguila-tv.png" group-title="VivoRD",Águila TV
+https://fox.hostlagarto.com:8081/aguilatv/index.m3u8
+#EXTINF:-1 tvg-id="vivord.ahora-tv" tvg-name="Ahora TV" tvg-chno="204" tvg-logo="https://vivord.tv/images/channels/ahora-tv.png" group-title="VivoRD",Ahora TV
+https://tv.livestreaminggroup.info:3513/live/canal35live.m3u8
+#EXTINF:-1 tvg-id="vivord.aion-tv" tvg-name="AION TV" tvg-chno="205" tvg-logo="https://vivord.tv/images/channels/aion-tv.png" group-title="VivoRD",AION TV
+https://edge.essastream.com/aiontelevision/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.alcarrizos-tv" tvg-name="Alcarrizos TV" tvg-chno="206" tvg-logo="https://vivord.tv/images/channels/alcarrizos-tv.png" group-title="VivoRD",Alcarrizos TV
+https://5790d294af2dc.streamlock.net/alcarrizostv/alcarrizostv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.alegre-tv-rd" tvg-name="Alegre TV RD" tvg-chno="207" tvg-logo="https://vivord.tv/images/channels/alegre-tv-rd.png" group-title="VivoRD",Alegre TV RD
+https://streamunoapp.com:3149/live/alegretvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.altanto-tv" tvg-name="Altanto TV" tvg-chno="208" tvg-logo="https://vivord.tv/images/channels/altanto-tv.png" group-title="VivoRD",Altanto TV
+https://stream.haislin.com/ls_j3BOKxBbUJ/index.m3u8
+#EXTINF:-1 tvg-id="vivord.bajo-techo-tv" tvg-name="Bajo Techo TV" tvg-chno="209" tvg-logo="https://vivord.tv/images/channels/bajo-techo-tv.png" group-title="VivoRD",Bajo Techo TV
+https://fox.hostlagarto.com:8081/bajotechotv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.bebeto-tv" tvg-name="Bebeto TV" tvg-chno="210" tvg-logo="https://vivord.tv/images/channels/bebeto-tv.png" group-title="VivoRD",Bebeto TV
+https://cloud5.livescast.com:19360/bebetotv/bebetotv.m3u8
+#EXTINF:-1 tvg-id="vivord.bellavision" tvg-name="Bellavision" tvg-chno="211" tvg-logo="https://vivord.tv/images/channels/bellavision.png" group-title="VivoRD",Bellavision
+https://fox.hostlagarto.com:8081/bellavision8hd/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.boca-chica-tv" tvg-name="Boca Chica TV" tvg-chno="212" tvg-logo="https://vivord.tv/images/channels/boca-chica-tv.png" group-title="VivoRD",Boca Chica TV
+https://fox.hostlagarto.com:8081/bocachicatv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.bonao-tv" tvg-name="Bonao TV" tvg-chno="213" tvg-logo="https://vivord.tv/images/channels/bonao-tv.png" group-title="VivoRD",Bonao TV
+https://tele-stream.telecasa.net/live/st2/bonaotv-hd/index.m3u8
+#EXTINF:-1 tvg-id="vivord.bonches-latinos-tv" tvg-name="Bonches Latinos TV" tvg-chno="214" tvg-logo="https://vivord.tv/images/channels/bonches-latinos-tv.png" group-title="VivoRD",Bonches Latinos TV
+https://5790d294af2dc.streamlock.net/latinostv/latinostv/chunklist_w481000324.m3u8
+#EXTINF:-1 tvg-id="vivord.boreal" tvg-name="Boreal" tvg-chno="215" tvg-logo="https://vivord.tv/images/channels/boreal.png" group-title="VivoRD",Boreal
+https://edge.essastream.com/borealtelevision/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.camu-tv" tvg-name="Camu TV" tvg-chno="216" tvg-logo="https://vivord.tv/images/channels/camu-tv.png" group-title="VivoRD",Camu TV
+https://183.giatvcdn.com/ssh101/ssh101/camutv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.cana-tv-digital" tvg-name="Cana TV Digital" tvg-chno="217" tvg-logo="https://vivord.tv/images/channels/cana-tv-digital.png" group-title="VivoRD",Cana TV Digital
+https://cdnfox.hostlagarto.com/canatvdigital/index.m3u8
+#EXTINF:-1 tvg-id="vivord.canal-dtv" tvg-name="Canal DTV" tvg-chno="218" tvg-logo="https://vivord.tv/images/channels/canal-dtv.png" group-title="VivoRD",Canal DTV
+https://s.emisoras.tv:8081/dtv/index.m3u8
+#EXTINF:-1 tvg-id="vivord.canal-multivision" tvg-name="Canal Multivision" tvg-chno="219" tvg-logo="https://vivord.tv/images/channels/canal-multivision.png" group-title="VivoRD",Canal Multivision
+https://183.giatvcdn.com/ssh101/ssh101/canalmulti24/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.canalda-26-hd" tvg-name="Canalda 26 HD" tvg-chno="220" tvg-logo="https://vivord.tv/images/channels/canalda-26-hd.png" group-title="VivoRD",Canalda 26 HD
+https://canalda.rgradio.net:3084/live/canaldalive.m3u8
+#EXTINF:-1 tvg-id="vivord.cananga-tv" tvg-name="Cananga TV" tvg-chno="221" tvg-logo="https://vivord.tv/images/channels/cananga-tv.png" group-title="VivoRD",Cananga TV
+https://cdn.streamingcpanel.com:3545/live/canangatlive.m3u8
+#EXTINF:-1 tvg-id="vivord.caoba-tv-radio" tvg-name="Caoba TV Radio" tvg-chno="222" tvg-logo="https://vivord.tv/images/channels/caoba-tv-radio.png" group-title="VivoRD",Caoba TV Radio
+https://host.streamingnation.live:3940/live/caobatvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.cascara-tv" tvg-name="Cascara TV" tvg-chno="223" tvg-logo="https://vivord.tv/images/channels/cascara-tv.png" group-title="VivoRD",Cascara TV
+https://ss2.tvrdomi.com:1936/cascaratv/cascaratv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.chinola-tv" tvg-name="Chinola TV" tvg-chno="224" tvg-logo="https://vivord.tv/images/channels/chinola-tv.png" group-title="VivoRD",Chinola TV
+https://tv.wracanal10.com:3300/live/chinolatvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.cielo-tv" tvg-name="Cielo TV" tvg-chno="225" tvg-logo="https://vivord.tv/images/channels/cielo-tv.png" group-title="VivoRD",Cielo TV
+https://streaming.servervideo.net:1936/cielotv/cielotv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.cine-sony" tvg-name="Cine Sony" tvg-chno="226" tvg-logo="https://vivord.tv/images/channels/cine-sony.png" group-title="VivoRD",Cine Sony
+https://a-cdn.klowdtv.com/live1/cine_720p/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.claro-television-dominicana" tvg-name="Claro Televisión Dominicana" tvg-chno="228" tvg-logo="https://vivord.tv/images/channels/claro-television-dominicana.png" group-title="VivoRD",Claro Televisión Dominicana
+https://streamunoapp.com:3960/live/claroteledomlive.m3u8
+#EXTINF:-1 tvg-id="vivord.claro-vision-tv" tvg-name="Claro Vision TV" tvg-chno="229" tvg-logo="https://vivord.tv/images/channels/claro-vision-tv.png" group-title="VivoRD",Claro Vision TV
+https://streamunoapp.com:3057/live/clarovisiontvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.cnt-mas-tv" tvg-name="CNT Mas TV" tvg-chno="230" tvg-logo="https://vivord.tv/images/channels/cnt-mas-tv.png" group-title="VivoRD",CNT Mas TV
+https://edge.essastream.com/cntmas/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.codigo-tv" tvg-name="Código TV" tvg-chno="231" tvg-logo="https://vivord.tv/images/channels/codigo-tv.png" group-title="VivoRD",Código TV
+https://edge.essastream.com/codigotv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.colimdo-tv" tvg-name="Colimdo TV" tvg-chno="232" tvg-logo="https://vivord.tv/images/channels/colimdo-tv.png" group-title="VivoRD",Colimdo TV
+https://cnn.livestreaminggroup.info:3132/live/colimdotvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.colome-tv" tvg-name="Colome TV" tvg-chno="233" tvg-logo="https://vivord.tv/images/channels/colome-tv.png" group-title="VivoRD",Colome TV
+https://ss2.tvrdomi.com:1936/colometv/colometv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.constanzatv" tvg-name="ConstanzaTV" tvg-chno="234" tvg-logo="https://vivord.tv/images/channels/constanzatv.png" group-title="VivoRD",ConstanzaTV
+https://183.giatvcdn.com/ssh101/ssh101/ctv8hd/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.cotubanama-tv" tvg-name="Cotubanama TV" tvg-chno="235" tvg-logo="https://vivord.tv/images/channels/cotubanama-tv.png" group-title="VivoRD",Cotubanama TV
+https://host.streamingnation.live/p/3588/hybrid/play.m3u8
+#EXTINF:-1 tvg-id="vivord.cromtv" tvg-name="CromTV" tvg-chno="236" tvg-logo="https://vivord.tv/images/channels/cromtv.png" group-title="VivoRD",CromTV
+https://fox.hostlagarto.com:8081/cromtv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.cv-vision-tv" tvg-name="CV Vision TV" tvg-chno="237" tvg-logo="https://vivord.tv/images/channels/cv-vision-tv.png" group-title="VivoRD",CV Vision TV
+https://eu1.servers10.com:8081/8128/index.m3u8
+#EXTINF:-1 tvg-id="vivord.dan-tv" tvg-name="DAN TV" tvg-chno="238" tvg-logo="https://vivord.tv/images/channels/dan-tv.png" group-title="VivoRD",DAN TV
+https://cnn.hostlagarto.com/telesiglo/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.de-ultimo-minuto-tv" tvg-name="De Último Minuto TV" tvg-chno="239" tvg-logo="https://vivord.tv/images/channels/de-ultimo-minuto-tv.png" group-title="VivoRD",De Último Minuto TV
+https://soportedvb.click:3620/live/deultimominutomedialive.m3u8
+#EXTINF:-1 tvg-id="vivord.del-pueblo-tv" tvg-name="Del Pueblo TV" tvg-chno="240" tvg-logo="https://vivord.tv/images/channels/del-pueblo-tv.png" group-title="VivoRD",Del Pueblo TV
+https://vdopanel.jlahozconsulting.com:3869/hybrid/play.m3u8
+#EXTINF:-1 tvg-id="vivord.ecovision" tvg-name="Ecovision" tvg-chno="241" tvg-logo="https://vivord.tv/images/channels/ecovision.png" group-title="VivoRD",Ecovision
+https://streaming.grupomediosdelnorte.com:19360/ecovision/ecovision.m3u8
+#EXTINF:-1 tvg-id="vivord.el-pituco-tv" tvg-name="El Pituco TV" tvg-chno="242" tvg-logo="https://vivord.tv/images/channels/el-pituco-tv.png" group-title="VivoRD",El Pituco TV
+https://imagenuniversaltv.net:3439/live/elpitucolive.m3u8
+#EXTINF:-1 tvg-id="vivord.el-puerto-tv" tvg-name="El Puerto TV" tvg-chno="243" tvg-logo="https://vivord.tv/images/channels/el-puerto-tv.png" group-title="VivoRD",El Puerto TV
+https://5bf8041cb3fed.streamlock.net/PuertoTV/PuertoTV/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.elias-pina-tv" tvg-name="Elías Piña TV" tvg-chno="244" tvg-logo="https://vivord.tv/images/channels/elias-pina-tv.png" group-title="VivoRD",Elías Piña TV
+https://cloud2.streaminglivehd.com:1936/8078/8078/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.enntivision" tvg-name="Enntivision" tvg-chno="245" tvg-logo="https://vivord.tv/images/channels/enntivision.png" group-title="VivoRD",Enntivision
+https://edge.essastream.com/enntivision/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.enterate-rd" tvg-name="Enterate RD" tvg-chno="246" tvg-logo="https://vivord.tv/images/channels/enterate-rd.png" group-title="VivoRD",Enterate RD
+https://5790d294af2dc.streamlock.net/enteraterd/enteraterd/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.entuno-tv" tvg-name="Entuno TV" tvg-chno="247" tvg-logo="https://vivord.tv/images/channels/entuno-tv.png" group-title="VivoRD",Entuno TV
+https://soportedvb.click:3442/live/entunotvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.extra-86-tv" tvg-name="Extra 86 TV" tvg-chno="248" tvg-logo="https://vivord.tv/images/channels/extra-86-tv.png" group-title="VivoRD",Extra 86 TV
+https://samson.streamerr.co:8081/xtelevisionrd/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.farovision" tvg-name="Farovision" tvg-chno="249" tvg-logo="https://vivord.tv/images/channels/farovision.png" group-title="VivoRD",Farovision
+https://streamtv.intervenhosting.net:3754/hybrid/play.m3u8
+#EXTINF:-1 tvg-id="vivord.fuego-tv" tvg-name="Fuego TV" tvg-chno="250" tvg-logo="https://vivord.tv/images/channels/fuego-tv.png" group-title="VivoRD",Fuego TV
+https://streamunoapp.com:3553/live/cromtvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.gh-television" tvg-name="GH Television" tvg-chno="251" tvg-logo="https://vivord.tv/images/channels/gh-television.png" group-title="VivoRD",GH Television
+https://fox.hostlagarto.com:8081/ghtelevision/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.gi-television" tvg-name="Gi Television" tvg-chno="252" tvg-logo="https://vivord.tv/images/channels/gi-television.png" group-title="VivoRD",Gi Television
+https://canal.gitelevisionserver.com/live/DIEEFIh506fL8huspvl0f0c2PZF3/index.m3u8
+#EXTINF:-1 tvg-id="vivord.global-tv-rd" tvg-name="Global TV" tvg-chno="253" tvg-logo="https://vivord.tv/images/channels/global-tv-rd.png" group-title="VivoRD",Global TV
+https://stmv4.voxtvhd.com.br/globaltv/globaltv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.guaymate-tv" tvg-name="Guaymate TV" tvg-chno="254" tvg-logo="https://vivord.tv/images/channels/guaymate-tv.png" group-title="VivoRD",Guaymate TV
+https://183.giatvcdn.com/ssh101/ssh101/guaymatetv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.haina-vision" tvg-name="Haina Vision" tvg-chno="255" tvg-logo="https://vivord.tv/images/channels/haina-vision.png" group-title="VivoRD",Haina Vision
+https://cdn.streamingcpanel.com:3447/live/hainavisionlive.m3u8
+#EXTINF:-1 tvg-id="vivord.hermanas-mirabal-tv" tvg-name="Hermanas Mirabal TV" tvg-chno="256" tvg-logo="https://vivord.tv/images/channels/hermanas-mirabal-tv.png" group-title="VivoRD",Hermanas Mirabal TV
+https://fox.hostlagarto.com:8081/hmtv/index.m3u8
+#EXTINF:-1 tvg-id="vivord.htv-live" tvg-name="HTV" tvg-chno="257" tvg-logo="https://vivord.tv/images/channels/htv-live.png" group-title="VivoRD",HTV
+https://fox.hostlagarto.com:8081/canalhtv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.imagen-universal-tv" tvg-name="Imagen Universal TV" tvg-chno="258" tvg-logo="https://vivord.tv/images/channels/imagen-universal-tv.png" group-title="VivoRD",Imagen Universal TV
+https://imagenuniversaltv.net:3771/live/iutvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.informe-tv" tvg-name="Informe TV" tvg-chno="259" tvg-logo="https://vivord.tv/images/channels/informe-tv.png" group-title="VivoRD",Informe TV
+https://edge.essastream.com/informetv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.jarabacoa-tv" tvg-name="JARABACOA TV" tvg-chno="260" tvg-logo="https://vivord.tv/images/channels/jarabacoa-tv.png" group-title="VivoRD",JARABACOA TV
+https://streaming.jarabacoatv.com/Jarabacoa_tv/index.fmp4.m3u8
+#EXTINF:-1 tvg-id="vivord.jimani-tv" tvg-name="Jimaní TV" tvg-chno="261" tvg-logo="https://vivord.tv/images/channels/jimani-tv.png" group-title="VivoRD",Jimaní TV
+https://cloud2.streaminglivehd.com:1936/8246/8246/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.jpd-tv" tvg-name="JPD TV" tvg-chno="262" tvg-logo="https://vivord.tv/images/channels/jpd-tv.png" group-title="VivoRD",JPD TV
+https://imagenuniversaltv.net:3026/live/juanpabloduartetvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.junior-technologia-tv" tvg-name="Junior Technologia TV" tvg-chno="263" tvg-logo="https://vivord.tv/images/channels/junior-technologia-tv.png" group-title="VivoRD",Junior Technologia TV
+https://streamunoapp.com:3616/live/juniorrodrigueztvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.la-caleta-tv" tvg-name="La Caleta TV" tvg-chno="264" tvg-logo="https://vivord.tv/images/channels/la-caleta-tv.png" group-title="VivoRD",La Caleta TV
+https://edge.essastream.com/lacaletatv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.la-hora-tv" tvg-name="La Hora TV" tvg-chno="265" tvg-logo="https://vivord.tv/images/channels/la-hora-tv.png" group-title="VivoRD",La Hora TV
+https://edge.enhdtv.com/8206/index.m3u8
+#EXTINF:-1 tvg-id="vivord.la-mia-tv" tvg-name="LA MIA TV" tvg-chno="266" tvg-logo="https://vivord.tv/images/channels/la-mia-tv.png" group-title="VivoRD",LA MIA TV
+https://ss2.tvrdomi.com:1936/lamiatv/lamiatv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.la-reina-tv" tvg-name="La Reina TV" tvg-chno="267" tvg-logo="https://vivord.tv/images/channels/la-reina-tv.png" group-title="VivoRD",La Reina TV
+https://cloud2.streaminglivehd.com:1936/lareinatv/lareinatv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.la-ruta-tv" tvg-name="La Ruta TV" tvg-chno="268" tvg-logo="https://vivord.tv/images/channels/la-ruta-tv.png" group-title="VivoRD",La Ruta TV
+https://streamunoapp.com:3983/live/larutatvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.la-voz-de-jesus-hd" tvg-name="La Voz de Jesus" tvg-chno="269" tvg-logo="https://vivord.tv/images/channels/la-voz-de-jesus-hd.png" group-title="VivoRD",La Voz de Jesus
+https://live20.bozztv.com/giatvplayout7/giatv-208429/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.la-voz-del-tropico" tvg-name="La Voz del Trópico" tvg-chno="270" tvg-logo="https://vivord.tv/images/channels/la-voz-del-tropico.png" group-title="VivoRD",La Voz del Trópico
+https://ss2.tvrdomi.com:1936/lavozdeltropico/lavozdeltropico/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.laguna-tv" tvg-name="Laguna TV" tvg-chno="271" tvg-logo="https://vivord.tv/images/channels/laguna-tv.png" group-title="VivoRD",Laguna TV
+https://cnn.hostlagarto.com/lagutv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.larivision-tv" tvg-name="Larivision TV" tvg-chno="272" tvg-logo="https://vivord.tv/images/channels/larivision-tv.png" group-title="VivoRD",Larivision TV
+https://live.larimartv.net/livelan/stream.m3u8
+#EXTINF:-1 tvg-id="vivord.latina-tv-internacional" tvg-name="Latina TV Internacional" tvg-chno="273" tvg-logo="https://vivord.tv/images/channels/latina-tv-internacional.png" group-title="VivoRD",Latina TV Internacional
+https://5790d294af2dc.streamlock.net/latinatv/latinatv/chunklist.m3u8
+#EXTINF:-1 tvg-id="vivord.lena-tv" tvg-name="Lena TV" tvg-chno="274" tvg-logo="https://vivord.tv/images/channels/lena-tv.png" group-title="VivoRD",Lena TV
+https://5790d294af2dc.streamlock.net/lenaratv/lenaratv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.luna-tv-canal-53" tvg-name="Luna TV Canal 53" tvg-chno="275" tvg-logo="https://vivord.tv/images/channels/luna-tv-canal-53.png" group-title="VivoRD",Luna TV Canal 53
+https://tv.wracanal10.com:3671/live/lunatvcanal53live.m3u8
+#EXTINF:-1 tvg-id="vivord.luz-divina-tv" tvg-name="Luz Divina TV" tvg-chno="276" tvg-logo="https://vivord.tv/images/channels/luz-divina-tv.png" group-title="VivoRD",Luz Divina TV
+https://tv.wracanal10.com:3776/live/luzdivinatvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.makao-tv" tvg-name="Makao TV" tvg-chno="277" tvg-logo="https://vivord.tv/images/channels/makao-tv.png" group-title="VivoRD",Makao TV
+https://live.obslivestream.com/makaomux/tracks-v2a1/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.manaclar-television" tvg-name="Manaclar Television" tvg-chno="278" tvg-logo="https://vivord.tv/images/channels/manaclar-television.png" group-title="VivoRD",Manaclar Television
+https://5790d294af2dc.streamlock.net/manaclar/manaclar/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.marka-tv" tvg-name="Marka TV" tvg-chno="279" tvg-logo="https://vivord.tv/images/channels/marka-tv.png" group-title="VivoRD",Marka TV
+https://5790d294af2dc.streamlock.net/markatv/markatv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.mega-cine-tv" tvg-name="Mega Cine TV" tvg-chno="280" tvg-logo="https://vivord.tv/images/channels/mega-cine-tv.png" group-title="VivoRD",Mega Cine TV
+https://cnn.hostlagarto.com/megacinetv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.mi-turno-tv" tvg-name="MI Turno TV" tvg-chno="281" tvg-logo="https://vivord.tv/images/channels/mi-turno-tv.png" group-title="VivoRD",MI Turno TV
+https://video.udwn.net:19360/miturnotv/miturnotv.m3u8
+#EXTINF:-1 tvg-id="vivord.miavision-tv" tvg-name="Miavision TV" tvg-chno="282" tvg-logo="https://vivord.tv/images/channels/miavision-tv.png" group-title="VivoRD",Miavision TV
+https://edge.essastream.com/miavisiontv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.microvision-10" tvg-name="Microvision 10" tvg-chno="283" tvg-logo="https://vivord.tv/images/channels/microvision-10.png" group-title="VivoRD",Microvision 10
+https://streaming.telecablecentral.com.do/live/MicroHD/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.mision-eltv" tvg-name="Mision ELTV" tvg-chno="284" tvg-logo="https://vivord.tv/images/channels/mision-eltv.png" group-title="VivoRD",Mision ELTV
+https://rd.tvabierta.net/live/misioneltv.m3u8
+#EXTINF:-1 tvg-id="vivord.montecristi-digital-8" tvg-name="Montecristi Digital 8" tvg-chno="285" tvg-logo="https://vivord.tv/images/channels/montecristi-digital-8.png" group-title="VivoRD",Montecristi Digital 8
+https://soportedvb.click:3400/live/montecristitvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.morrotv" tvg-name="MorroTV" tvg-chno="286" tvg-logo="https://vivord.tv/images/channels/morrotv.png" group-title="VivoRD",MorroTV
+https://fox.hostlagarto.com:8081/morrotv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.musavision" tvg-name="Musavision" tvg-chno="287" tvg-logo="https://vivord.tv/images/channels/musavision.png" group-title="VivoRD",Musavision
+https://cnn.hostlagarto.com/musavisiontv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.naranja-tv" tvg-name="Naranja TV" tvg-chno="288" tvg-logo="https://vivord.tv/images/channels/naranja-tv.png" group-title="VivoRD",Naranja TV
+https://cdn.streamingcpanel.com:3526/live/teleraiceslive.m3u8
+#EXTINF:-1 tvg-id="vivord.nitida-tv" tvg-name="Nítida TV" tvg-chno="289" tvg-logo="https://vivord.tv/images/channels/nitida-tv.png" group-title="VivoRD",Nítida TV
+https://vs20.live.opencaster.com/bznudxxdtppv/index.m3u8
+#EXTINF:-1 tvg-id="vivord.oepm-tv" tvg-name="OEPM TV" tvg-chno="290" tvg-logo="https://vivord.tv/images/channels/oepm-tv.png" group-title="VivoRD",OEPM TV
+https://cnn.hostlagarto.com/oepmtelevision/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.onda-tv" tvg-name="Onda TV" tvg-chno="291" tvg-logo="https://vivord.tv/images/channels/onda-tv.png" group-title="VivoRD",Onda TV
+https://cnn.hostlagarto.com/ondatv/index.m3u8
+#EXTINF:-1 tvg-id="vivord.orbit-tv" tvg-name="ORBIT TV" tvg-chno="292" tvg-logo="https://vivord.tv/images/channels/orbit-tv.png" group-title="VivoRD",ORBIT TV
+https://cnn.hostlagarto.com/orbittv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.oxitv" tvg-name="OxiTV" tvg-chno="293" tvg-logo="https://vivord.tv/images/channels/oxitv.png" group-title="VivoRD",OxiTV
+https://streamunoapp.com:3520/live/oxitvcanal36live.m3u8
+#EXTINF:-1 tvg-id="vivord.palmar-tv" tvg-name="Palmar TV" tvg-chno="294" tvg-logo="https://vivord.tv/images/channels/palmar-tv.png" group-title="VivoRD",Palmar TV
+https://streamunoapp.com:3255/live/palmartvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.pronems-tv" tvg-name="Pronems TV" tvg-chno="295" tvg-logo="https://vivord.tv/images/channels/pronems-tv.png" group-title="VivoRD",Pronems TV
+https://fox.hostlagarto.com:8081/pronemstv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.pula-tv" tvg-name="Pula TV" tvg-chno="296" tvg-logo="https://vivord.tv/images/channels/pula-tv.png" group-title="VivoRD",Pula TV
+https://fox.hostlagarto.com:8081/pulatv/index.m3u8
+#EXTINF:-1 tvg-id="vivord.punta-cana-tv" tvg-name="Punta Cana TV" tvg-chno="297" tvg-logo="https://vivord.tv/images/channels/punta-cana-tv.png" group-title="VivoRD",Punta Cana TV
+https://fox.hostlagarto.com:8081/puntacanatv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.punto-tv" tvg-name="Punto TV" tvg-chno="298" tvg-logo="https://vivord.tv/images/channels/punto-tv.png" group-title="VivoRD",Punto TV
+https://fox.hostlagarto.com:8081/puntotv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.r-television" tvg-name="R Television" tvg-chno="299" tvg-logo="https://vivord.tv/images/channels/r-television.png" group-title="VivoRD",R Television
+https://vdopanel.jlahozconsulting.com/p/3142/hybrid/play.m3u8
+#EXTINF:-1 tvg-id="vivord.rdn" tvg-name="RDN" tvg-chno="300" tvg-logo="https://vivord.tv/images/channels/rdn.png" group-title="VivoRD",RDN
+https://edge.essastream.com/rdntv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.ready-tv-canal-6" tvg-name="Ready TV Canal 6" tvg-chno="301" tvg-logo="https://vivord.tv/images/channels/ready-tv-canal-6.png" group-title="VivoRD",Ready TV Canal 6
+https://streaming.telecablecentral.com.do/ReadyTV/ReadyHD/chunklist_w773356477.m3u8
+#EXTINF:-1 tvg-id="vivord.rtrtv" tvg-name="RTRTV" tvg-chno="302" tvg-logo="https://vivord.tv/images/channels/rtrtv.png" group-title="VivoRD",RTRTV
+https://tv3ecuador.site/hls/stream/index.m3u8
+#EXTINF:-1 tvg-id="vivord.ruta-66-tv" tvg-name="Ruta 66 TV" tvg-chno="303" tvg-logo="https://vivord.tv/images/channels/ruta-66-tv.png" group-title="VivoRD",Ruta 66 TV
+https://edge.livestreaminggroup.info/ruta66tvlive/index.m3u8
+#EXTINF:-1 tvg-id="vivord.san-isidro-tv" tvg-name="San Isidro TV" tvg-chno="304" tvg-logo="https://vivord.tv/images/channels/san-isidro-tv.png" group-title="VivoRD",San Isidro TV
+https://5790d294af2dc.streamlock.net/expresooriental/expresooriental/chunklist_w946781631.m3u8
+#EXTINF:-1 tvg-id="vivord.santiago-tv" tvg-name="Santiago TV" tvg-chno="305" tvg-logo="https://vivord.tv/images/channels/santiago-tv.png" group-title="VivoRD",Santiago TV
+https://edge.essastream.com/telemilenio/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.senal-digital-tv" tvg-name="Señal Digital TV" tvg-chno="306" tvg-logo="https://vivord.tv/images/channels/senal-digital-tv.png" group-title="VivoRD",Señal Digital TV
+https://soportedvb.click:3494/live/senaldigitaltvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.siembra-tv" tvg-name="Siembra TV" tvg-chno="307" tvg-logo="https://vivord.tv/images/channels/siembra-tv.png" group-title="VivoRD",Siembra TV
+https://streamunoapp.com:3809/live/siembratvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.simavision-canal-18" tvg-name="Simavision Canal 18" tvg-chno="308" tvg-logo="https://vivord.tv/images/channels/simavision-canal-18.png" group-title="VivoRD",Simavision Canal 18
+https://stream1.28tv.online/Simavision/index.m3u8
+#EXTINF:-1 tvg-id="vivord.super-digital-tv" tvg-name="Super Digital TV" tvg-chno="309" tvg-logo="https://vivord.tv/images/channels/super-digital-tv.png" group-title="VivoRD",Super Digital TV
+https://cdn.streamrd.cloud/live/ch_kb5qe1zr.m3u8
+#EXTINF:-1 tvg-id="vivord.super7fm" tvg-name="Super7FM" tvg-chno="310" tvg-logo="https://vivord.tv/images/channels/super7fm.png" group-title="VivoRD",Super7FM
+https://stream.haislin.com/super7fm/index.m3u8
+#EXTINF:-1 tvg-id="vivord.supremateve" tvg-name="Supremateve" tvg-chno="311" tvg-logo="https://vivord.tv/images/channels/supremateve.png" group-title="VivoRD",Supremateve
+https://ss2.tvrdomi.com:1936/supremateve/supremateve/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.tele-dajabon-tv" tvg-name="Tele Dajabón TV" tvg-chno="312" tvg-logo="https://vivord.tv/images/channels/tele-dajabon-tv.png" group-title="VivoRD",Tele Dajabón TV
+https://5790d294af2dc.streamlock.net/dajabon/dajabon/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.tele-dominicana-tv" tvg-name="Tele Dominicana TV" tvg-chno="313" tvg-logo="https://vivord.tv/images/channels/tele-dominicana-tv.png" group-title="VivoRD",Tele Dominicana TV
+https://vdopanel.jlahozconsulting.com/p/3417/hybrid/play.m3u8
+#EXTINF:-1 tvg-id="vivord.tele-proyecto-tv" tvg-name="Tele Proyecto TV" tvg-chno="314" tvg-logo="https://vivord.tv/images/channels/tele-proyecto-tv.png" group-title="VivoRD",Tele Proyecto TV
+https://5790d294af2dc.streamlock.net/Teleproyecto/Teleproyecto/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.telecanal-12" tvg-name="Telecanal 12" tvg-chno="315" tvg-logo="https://vivord.tv/images/channels/telecanal-12.png" group-title="VivoRD",Telecanal 12
+https://edge.essastream.com/telecanal12/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.telecanal-28" tvg-name="Telecanal 28" tvg-chno="316" tvg-logo="https://vivord.tv/images/channels/telecanal-28.png" group-title="VivoRD",Telecanal 28
+https://edge.essastream.com/telecanal28/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.telecibaohd" tvg-name="TeleCibaoHD" tvg-chno="317" tvg-logo="https://vivord.tv/images/channels/telecibaohd.png" group-title="VivoRD",TeleCibaoHD
+https://edge.essastream.com/telecibaotv/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.telecomercio-tv" tvg-name="Telecomercio TV" tvg-chno="318" tvg-logo="https://vivord.tv/images/channels/telecomercio-tv.png" group-title="VivoRD",Telecomercio TV
+https://streaming.grupomediosdelnorte.com:19360/telecomerciotv/telecomerciotv.m3u8
+#EXTINF:-1 tvg-id="vivord.teleimpacto" tvg-name="Teleimpacto" tvg-chno="319" tvg-logo="https://vivord.tv/images/channels/teleimpacto.png" group-title="VivoRD",Teleimpacto
+https://vpss2003.streamprolive.com/hls/live.m3u8
+#EXTINF:-1 tvg-id="vivord.telemax" tvg-name="Telemax" tvg-chno="320" tvg-logo="https://vivord.tv/images/channels/telemax.png" group-title="VivoRD",Telemax
+https://edge.essastream.com/telemax/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.telemetro-tv" tvg-name="Telemetro TV" tvg-chno="321" tvg-logo="https://vivord.tv/images/channels/telemetro-tv.png" group-title="VivoRD",Telemetro TV
+https://streamunoapp.com:3366/live/telemetrolive.m3u8
+#EXTINF:-1 tvg-id="vivord.telemicro-internacional" tvg-name="Telemicro Internacional" tvg-chno="322" tvg-logo="https://vivord.tv/images/channels/telemicro-internacional.png" group-title="VivoRD",Telemicro Internacional
+https://live2.telemicro.com.do/live/internacional/playlist_dvr.m3u8
+#EXTINF:-1 tvg-id="vivord.telenews-tv" tvg-name="Telenews TV" tvg-chno="323" tvg-logo="https://vivord.tv/images/channels/telenews-tv.png" group-title="VivoRD",Telenews TV
+https://stream1.28tv.online/TeleNewsCanal40/index.m3u8
+#EXTINF:-1 tvg-id="vivord.telenord-10" tvg-name="Telenord 10" tvg-chno="324" tvg-logo="https://vivord.tv/images/channels/telenord-10.png" group-title="VivoRD",Telenord 10
+https://fox.hostlagarto.com:8081/telenord10/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.telenord-12" tvg-name="Telenord 12" tvg-chno="325" tvg-logo="https://vivord.tv/images/channels/telenord-12.png" group-title="VivoRD",Telenord 12
+https://fox.hostlagarto.com:8081/telenord12/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.telenord-8" tvg-name="Telenord 8" tvg-chno="326" tvg-logo="https://vivord.tv/images/channels/telenord-8.png" group-title="VivoRD",Telenord 8
+https://fox.hostlagarto.com:8081/telenord8/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.telenovisa43" tvg-name="Telenovisa43" tvg-chno="327" tvg-logo="https://vivord.tv/images/channels/telenovisa43.png" group-title="VivoRD",Telenovisa43
+https://fox.hostlagarto.com:8081/telenonisa43/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.teleradionorte" tvg-name="TeleRadioNorte" tvg-chno="328" tvg-logo="https://vivord.tv/images/channels/teleradionorte.png" group-title="VivoRD",TeleRadioNorte
+https://angelistic.live:3785/live/tvoficiallive.m3u8
+#EXTINF:-1 tvg-id="vivord.telesantodomingo" tvg-name="Telesantodomingo" tvg-chno="329" tvg-logo="https://vivord.tv/images/channels/telesantodomingo.png" group-title="VivoRD",Telesantodomingo
+https://vdopanel.jlahozconsulting.com:3769/live/santodomingolive.m3u8
+#EXTINF:-1 tvg-id="vivord.teletur" tvg-name="Teletur" tvg-chno="330" tvg-logo="https://vivord.tv/images/channels/teletur.png" group-title="VivoRD",Teletur
+https://cdnfox.hostlagarto.com/teleturtv/index.m3u8
+#EXTINF:-1 tvg-id="vivord.telever" tvg-name="Telever" tvg-chno="331" tvg-logo="https://vivord.tv/images/channels/telever.png" group-title="VivoRD",Telever
+https://soportedvb.click:3413/live/televerlive.m3u8
+#EXTINF:-1 tvg-id="vivord.television-del-este" tvg-name="Television del Este" tvg-chno="332" tvg-logo="https://vivord.tv/images/channels/television-del-este.png" group-title="VivoRD",Television del Este
+https://edge.essastream.com/televisiondeleste/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.tenarenses-tv" tvg-name="Tenarenses TV" tvg-chno="333" tvg-logo="https://vivord.tv/images/channels/tenarenses-tv.png" group-title="VivoRD",Tenarenses TV
+https://edge.essastream.com/tenarensestvrd/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.tiguerito-tv" tvg-name="Tiguerito TV" tvg-chno="334" tvg-logo="https://vivord.tv/images/channels/tiguerito-tv.png" group-title="VivoRD",Tiguerito TV
+https://ss2.tvrdomi.com:1936/tigueritostv/tigueritostv/chunklist_w623296447.m3u8
+#EXTINF:-1 tvg-id="vivord.tom-and-jerry" tvg-name="Tom And Jerry" tvg-chno="335" tvg-logo="https://vivord.tv/images/channels/tom-and-jerry.png" group-title="VivoRD",Tom And Jerry
+https://183.giatvcdn.com/giatvplayout7/giatv-208314/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.tra-2" tvg-name="TRA 2" tvg-chno="336" tvg-logo="https://vivord.tv/images/channels/tra-2.png" group-title="VivoRD",TRA 2
+https://live20.bozztv.com/akamaissh101/ssh101/rctvhdtra/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.turismo-hd" tvg-name="Turismo HD" tvg-chno="337" tvg-logo="https://vivord.tv/images/channels/turismo-hd.png" group-title="VivoRD",Turismo HD
+https://183.giatvcdn.com/giatvplayout7/giatv-208343/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.tv-10-san-juan" tvg-name="TV 10 San Juan" tvg-chno="338" tvg-logo="https://vivord.tv/images/channels/tv-10-san-juan.png" group-title="VivoRD",TV 10 San Juan
+https://59d39900ebfb8.streamlock.net/tv10sanjuan/tv10sanjuan/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.tv-canal-sur" tvg-name="TV Canal Sur" tvg-chno="339" tvg-logo="https://vivord.tv/images/channels/tv-canal-sur.png" group-title="VivoRD",TV Canal Sur
+https://streamtvs.tvcanalsur.com.do/hls/stream.m3u8
+#EXTINF:-1 tvg-id="vivord.tv-daja" tvg-name="TV Daja" tvg-chno="340" tvg-logo="https://vivord.tv/images/channels/tv-daja.png" group-title="VivoRD",TV Daja
+https://edge.essastream.com/dajatv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.tv-exitos" tvg-name="TV Exitos" tvg-chno="341" tvg-logo="https://vivord.tv/images/channels/tv-exitos.png" group-title="VivoRD",TV Exitos
+https://streaming.grupomediosdelnorte.com:19360/tvexitos/tvexitos.m3u8
+#EXTINF:-1 tvg-id="vivord.tv-higuey-digital" tvg-name="TV Higüey Digital" tvg-chno="342" tvg-logo="https://vivord.tv/images/channels/tv-higuey-digital.png" group-title="VivoRD",TV Higüey Digital
+https://host.streamingnation.live/p/3467/live/tvhigueylive.m3u8
+#EXTINF:-1 tvg-id="vivord.tv-luz" tvg-name="TV Luz" tvg-chno="343" tvg-logo="https://vivord.tv/images/channels/tv-luz.png" group-title="VivoRD",TV Luz
+https://host.streamingnation.live/p/3780/live/tvluzlive.m3u8
+#EXTINF:-1 tvg-id="vivord.tv-montana-canal-10" tvg-name="TV Montana Canal 10" tvg-chno="344" tvg-logo="https://vivord.tv/images/channels/tv-montana-canal-10.png" group-title="VivoRD",TV Montana Canal 10
+https://183.giatvcdn.com/ssh101/ssh101/tvmontana10tv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.tv-plata" tvg-name="TV Plata" tvg-chno="345" tvg-logo="https://vivord.tv/images/channels/tv-plata.png" group-title="VivoRD",TV Plata
+https://ss2.tvrdomi.com:1936/tvplata/tvplata/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.tvo" tvg-name="TVO" tvg-chno="346" tvg-logo="https://vivord.tv/images/channels/tvo.png" group-title="VivoRD",TVO
+https://videoserver.tmcreativos.com:19360/gkemzxrrmr/gkemzxrrmr.m3u8
+#EXTINF:-1 tvg-id="vivord.tvs" tvg-name="TVS" tvg-chno="347" tvg-logo="https://vivord.tv/images/channels/tvs.png" group-title="VivoRD",TVS
+https://imagenuniversaltv.net:3741/live/tvslive.m3u8
+#EXTINF:-1 tvg-id="vivord.valle-nuevo-tv" tvg-name="Valle Nuevo TV" tvg-chno="348" tvg-logo="https://vivord.tv/images/channels/valle-nuevo-tv.png" group-title="VivoRD",Valle Nuevo TV
+https://stmv6.voxtvhd.com.br/vallenuevotv/vallenuevotv/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.vallevision" tvg-name="Vallevision" tvg-chno="349" tvg-logo="https://vivord.tv/images/channels/vallevision.png" group-title="VivoRD",Vallevision
+https://streaming.telecablecentral.com.do/Vallevision/ValleHD/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.vegavision-canal-18" tvg-name="Vegavision Canal 18" tvg-chno="350" tvg-logo="https://vivord.tv/images/channels/vegavision-canal-18.png" group-title="VivoRD",Vegavision Canal 18
+https://fox.hostlagarto.com:8081/canal26/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-id="vivord.vision-ndv" tvg-name="Vision NDV" tvg-chno="351" tvg-logo="https://vivord.tv/images/channels/vision-ndv.png" group-title="VivoRD",Vision NDV
+https://soportedvb.click:3891/live/visionndvlive.m3u8
+#EXTINF:-1 tvg-id="vivord.xtra-tv" tvg-name="Xtra Tv" tvg-chno="352" tvg-logo="https://vivord.tv/images/channels/xtra-tv.png" group-title="VivoRD",Xtra Tv
+https://edge.essastream.com/xtratv/index.m3u8
+#EXTINF:-1 tvg-id="vivord.xtremo-channel" tvg-name="Xtremo Channel" tvg-chno="353" tvg-logo="https://vivord.tv/images/channels/xtremo-channel.png" group-title="VivoRD",Xtremo Channel
+https://ss2.tvrdomi.com:1936/xtremochannel/xtremochannel/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.yunavision" tvg-name="Yunavision" tvg-chno="354" tvg-logo="https://vivord.tv/images/channels/yunavision.png" group-title="VivoRD",Yunavision
+https://tele-stream.telecasa.net/live/st1/yunavision-hd/index.m3u8
+#EXTINF:-1 tvg-id="vivord.zinc-nombre-tv" tvg-name="Zinc Nombre TV" tvg-chno="355" tvg-logo="https://vivord.tv/images/channels/zinc-nombre-tv.png" group-title="VivoRD",Zinc Nombre TV
+https://5790d294af2dc.streamlock.net/zincnombretv/live/playlist.m3u8
+#EXTINF:-1 tvg-id="vivord.zonavision-tv" tvg-name="Zonavision TV" tvg-chno="356" tvg-logo="https://vivord.tv/images/channels/zonavision-tv.png" group-title="VivoRD",Zonavision TV
+https://ds.tvabierta.net/memfs/b295f254-7af9-45e4-bfc6-7e0bba41929d.m3u8

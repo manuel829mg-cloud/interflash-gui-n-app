@@ -90,16 +90,6 @@ internal object InterFlashRemoteShortcuts {
             background = gradient(Color.argb(246, 12, 32, 51), Color.argb(242, 5, 15, 29),
                 22, 1, Color.rgb(49, 90, 121))
         }
-        val heading = TextView(activity).apply {
-            setText(R.string.if_menu_title)
-            textSize = 25f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        }
-        panel.addView(heading, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(16)
-        })
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -109,8 +99,6 @@ internal object InterFlashRemoteShortcuts {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(panel)
         val icons = intArrayOf(R.drawable.if_menu_icon_tv, R.drawable.if_menu_icon_movies, R.drawable.if_menu_icon_series)
-        val accent = intArrayOf(Color.rgb(73, 220, 246), Color.rgb(193, 150, 255), Color.rgb(255, 197, 100))
-        val topColors = intArrayOf(Color.rgb(19, 75, 97), Color.rgb(63, 42, 105), Color.rgb(91, 64, 33))
         val buttons = menuLabels.mapIndexed { index, label ->
             Button(activity).apply {
                 id = View.generateViewId()
@@ -127,19 +115,16 @@ internal object InterFlashRemoteShortcuts {
                 minimumHeight = 0
                 setPadding(dp(8), dp(16), dp(8), dp(13))
                 val icon = activity.getDrawable(icons[index])?.mutate()
-                icon?.setTint(accent[index])
-                setCompoundDrawablesWithIntrinsicBounds(null, icon, null, null)
-                compoundDrawablePadding = dp(9)
+                icon?.setBounds(0, 0, dp(126), dp(82))
+                setCompoundDrawables(null, icon, null, null)
+                compoundDrawablePadding = dp(5)
                 backgroundTintList = null
                 background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_focused),
-                        gradient(topColors[index], Color.rgb(11, 31, 48), 16, 3, accent[index]))
-                    addState(intArrayOf(android.R.attr.state_pressed),
-                        gradient(topColors[index], Color.rgb(11, 31, 48), 16, 3, accent[index]))
-                    addState(intArrayOf(),
-                        gradient(topColors[index], Color.rgb(15, 24, 38), 16, 1, Color.rgb(57, 75, 98)))
+                    val selected = gradient(Color.rgb(17, 54, 76), Color.rgb(10, 29, 47), 12, 2, Color.rgb(80, 213, 250))
+                    addState(intArrayOf(android.R.attr.state_focused), selected)
+                    addState(intArrayOf(android.R.attr.state_pressed), ColorDrawable(Color.rgb(17, 54, 76)))
+                    addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
                 }
-                elevation = dp(2).toFloat()
                 setOnFocusChangeListener { view, focused ->
                     view.animate().scaleX(if (focused) 1.035f else 1f)
                         .scaleY(if (focused) 1.035f else 1f).setDuration(130).start()
@@ -275,19 +260,10 @@ for locale, strings in {
     names = ["if_tech_remote_setup", "if_remote_live", "if_remote_movies", "if_remote_series", "if_remote_press", "if_remote_reset", "if_menu_title", "if_menu_live", "if_menu_movies", "if_menu_series", "if_remote_menu", "if_menu_hint"]
     path = res / locale / "strings_interflash_remote.xml"
     path.write_text("<resources>\n" + "".join(f'    <string name="{k}">{escape(v)}</string>\n' for k,v in zip(names,strings)) + "</resources>\n", encoding="utf-8")
-# Native vector artwork stays sharp at every TV resolution; no downloaded images.
-icons = {
-    "if_menu_icon_tv": "M5,8 L43,8 Q45,8 45,10 L45,34 Q45,36 43,36 L5,36 Q3,36 3,34 L3,10 Q3,8 5,8 M24,36 L24,42 M14,42 L34,42 M17,2 L24,8 L31,2",
-    "if_menu_icon_movies": "M6,20 L42,20 L42,41 L6,41 Z M6,20 L3,11 L39,2 L42,11 L6,20 M12,9 L19,17 M24,6 L31,14 M18,25 L31,31 L18,37 Z",
-    "if_menu_icon_series": "M10,5 L42,5 L42,31 M6,10 L38,10 L38,36 M3,15 L34,15 Q36,15 36,17 L36,41 Q36,43 34,43 L3,43 Q1,43 1,41 L1,17 Q1,15 3,15 M14,22 L26,29 L14,36 Z",
-}
-drawable = res / "drawable"
+drawable = res / "drawable-nodpi"
 drawable.mkdir(exist_ok=True)
-for name, path_data in icons.items():
-    (drawable / (name + ".xml")).write_text(
-        '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="54dp" android:height="54dp" android:viewportWidth="48" android:viewportHeight="48">\n'
-        '    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="' + path_data + '"/>\n'
-        '</vector>\n', encoding="utf-8")
+for art in Path(__file__).with_name("menu-art").glob("*.webp"):
+    (drawable / art.name).write_bytes(art.read_bytes())
 print("ZTE remote shortcuts added; branded buttons require real-device learning.")
 
 # Decoder-style live playback. Explicit section shortcuts are the only way

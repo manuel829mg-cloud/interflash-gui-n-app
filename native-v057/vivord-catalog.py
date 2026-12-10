@@ -116,3 +116,27 @@ replace(sync, "val renumbered = PlaylistNumbering.apply(channelDao, s.id, provid
 subprocess.run(["python3", "tools/i18n/check_hardcoded_strings.py", "classify-safe",
                 "--path", str(sync.relative_to(core)), "--text", "/VivoRD.m3u8", "--category", "file-path"],
                cwd=core, check=True)
+
+shutil.copyfile(Path(__file__).with_name("CountryFolderFlags.kt.inc"), vm.with_name("CountryFolderFlags.kt"))
+replace(vm, "title = if (isVivoRD(e.categoryId)) appContext.getString(tv.own.owntv.R.string.vivord_source) else e.displayName,",
+        """title = CountryFolderFlags.label(
+                            title = if (isVivoRD(e.categoryId)) appContext.getString(tv.own.owntv.R.string.vivord_source) else e.displayName,
+                            providerCategory = e.categoryId?.let(categoriesById::get)?.name,
+                        ),""")
+
+
+# Resolve literals using the repository's scanner and classify country matching data.
+flags_rel = str(vm.with_name("CountryFolderFlags.kt").relative_to(app))
+import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location("flag_i18n_inventory", app / "tools/i18n/check_hardcoded_strings.py")
+checker = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = checker
+spec.loader.exec_module(checker)
+safe, categories, errors = checker._safe_entries()
+assert not errors, errors
+entries = {key: (count, categories[key]) for key, count in safe.items()}
+entries.update({key: (count, "protocol") for key, count in checker._inventory().items()
+                if key[0] == flags_rel})
+checker.SAFE_MANIFEST.write_text(checker._serialize_safe(entries), encoding="utf-8")
+assert checker.cmd_generate(None) == 0

@@ -45,4 +45,6 @@ source = source.replace(
     1,
 )
 source = source.replace("color = Color(0xFF9BEAFF),", "color = if (cleanMovieCards) Color.White else Color(0xFF9BEAFF),", 1)
+if "selected && (!cleanMovieCards || cardFocused)" not in source:
+    raise RuntimeError("The carousel focus outline could not be updated")
 path.write_text(source, encoding="utf-8")

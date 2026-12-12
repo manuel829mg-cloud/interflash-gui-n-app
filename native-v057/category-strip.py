@@ -32,7 +32,7 @@ start = source.index("                          tv.own.owntv.ui.stage.StageTool(
 end = source.index("\n                      }", start)
 source = source[:start] + source[end:]
 
-lazy_start = source.index("    LazyColumn(\n")
+lazy_start = source.index("    CompositionLocalProvider(LocalBringIntoViewSpec provides fixedSlotScroll) {\n")
 lazy_end = source.index("\n}\n", lazy_start)
 layout = source[lazy_start:lazy_end]
 if layout.count("modifier = modifier,") != 1:
@@ -73,7 +73,7 @@ private fun CinemaCategoryRail(
             var focused by remember { mutableStateOf(false) }
             val width by androidx.compose.animation.core.animateDpAsState(
                 if (focused) 280.mpx else 40.mpx,
-                label = "Catalogue category width",
+                label = "",
             )
             Row(
                 Modifier.width(width).height(40.mpx)

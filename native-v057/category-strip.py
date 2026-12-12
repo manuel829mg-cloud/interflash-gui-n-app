@@ -60,7 +60,7 @@ source = source[:lazy_start] + """    Box(modifier) {
                 railFocus = lowerCatalogueFocus,
                 titleFocus = firstFocus,
                 onSelect = onStripSelect,
-                modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().width(280.mpx),
+                modifier = Modifier.align(Alignment.TopStart).fillMaxHeight().padding(top = 416.mpx).width(280.mpx),
             )
         }
     }""" + source[lazy_end:]
@@ -103,7 +103,25 @@ private fun CinemaCategoryRail(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.width(40.mpx).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    OwnTVIcon(entry.icon ?: OwnTVIcon.FOLDER, Color.White, Modifier.size(20.mpx))
+                    val name = (entry.item.title ?: entry.label).lowercase()
+                    val logo = when {
+                        name.contains("netflix") -> tv.own.owntv.R.drawable.if_brand_netflix
+                        name.contains("disney channel") -> null
+                        name.contains("disney") -> tv.own.owntv.R.drawable.if_brand_disney
+                        name.contains("amazon") || name.contains("prime") -> tv.own.owntv.R.drawable.if_brand_prime
+                        name.contains("hbo") || name.contains("max streaming") -> tv.own.owntv.R.drawable.if_brand_hbo
+                        else -> null
+                    }
+                    if (logo != null) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(logo),
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize().padding(1.mpx),
+                        )
+                    } else {
+                        OwnTVIcon(entry.icon ?: OwnTVIcon.FOLDER, Color.White, Modifier.size(20.mpx))
+                    }
                 }
                 if (focused) {
                     Text(

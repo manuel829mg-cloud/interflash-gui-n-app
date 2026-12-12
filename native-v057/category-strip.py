@@ -32,6 +32,16 @@ start = source.index("                          tv.own.owntv.ui.stage.StageTool(
 end = source.index("\n                      }", start)
 source = source[:start] + source[end:]
 
+# The artwork outline follows actual focus in the two single-row carousels.
+source = source.replace(
+    "                                            if (selected) {\n                                                val stroke",
+    "                                            if (selected && (!cleanMovieCards || cardFocused)) {\n                                                val stroke",
+    1,
+)
+source = source.replace("color = Color(0xFF9BEAFF),", "color = if (cleanMovieCards) Color.White else Color(0xFF9BEAFF),", 1)
+if "selected && (!cleanMovieCards || cardFocused)" not in source:
+    raise RuntimeError("The carousel focus outline could not be updated")
+
 lazy_start = source.index("    CompositionLocalProvider(LocalBringIntoViewSpec provides fixedSlotScroll) {\n")
 lazy_end = source.index("\n}\n", lazy_start)
 layout = source[lazy_start:lazy_end]
@@ -124,13 +134,4 @@ source = source.replace(
     "import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.focusGroup",
     1,
 )
-# The artwork outline follows actual focus in the two single-row carousels.
-source = source.replace(
-    "                                            if (selected) {\n                                                val stroke",
-    "                                            if (selected && (!cleanMovieCards || cardFocused)) {\n                                                val stroke",
-    1,
-)
-source = source.replace("color = Color(0xFF9BEAFF),", "color = if (cleanMovieCards) Color.White else Color(0xFF9BEAFF),", 1)
-if "selected && (!cleanMovieCards || cardFocused)" not in source:
-    raise RuntimeError("The carousel focus outline could not be updated")
 path.write_text(source, encoding="utf-8")

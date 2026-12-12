@@ -30,94 +30,100 @@ source = source.replace(
 )
 start = source.index("                          tv.own.owntv.ui.stage.StageTool(\n")
 end = source.index("\n                      }", start)
-source = source[:start] + """                          if (stripEntries.isNotEmpty()) {
-                              CategoryThumbnailStrip(
-                                  entries = stripEntries,
-                                  artwork = if (placeholder == OwnTVIcon.SERIES)
-                                      tv.own.owntv.R.drawable.if_menu_icon_series
-                                  else tv.own.owntv.R.drawable.if_menu_icon_movies,
-                                  stripFocus = lowerCatalogueFocus,
-                                  titleFocus = firstFocus,
-                                  onSelect = onStripSelect,
-                              )
-                          }""" + source[end:]
+source = source[:start] + source[end:]
+
+lazy_start = source.index("    LazyColumn(\n")
+lazy_end = source.index("\n}\n", lazy_start)
+layout = source[lazy_start:lazy_end]
+if layout.count("modifier = modifier,") != 1:
+    raise RuntimeError("Expected the carousel to own its layout modifier")
+layout = layout.replace(
+    "modifier = modifier,",
+    "modifier = Modifier.fillMaxSize().padding(start = if (stripEntries.isEmpty()) 0.mpx else 42.mpx),",
+    1,
+)
+source = source[:lazy_start] + """    Box(modifier) {
+""" + "\n".join("    " + line if line else line for line in layout.splitlines()) + """
+        if (stripEntries.isNotEmpty()) {
+            CinemaCategoryRail(
+                entries = stripEntries,
+                railFocus = lowerCatalogueFocus,
+                titleFocus = firstFocus,
+                onSelect = onStripSelect,
+                modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().width(280.mpx),
+            )
+        }
+    }""" + source[lazy_end:]
 
 source += """
 @Composable
-private fun CategoryThumbnailStrip(
+private fun CinemaCategoryRail(
     entries: List<LiveCategoryEntry>,
-    artwork: Int,
-    stripFocus: FocusRequester,
+    railFocus: FocusRequester,
     titleFocus: FocusRequester,
     onSelect: (LiveKey) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var focusedKey by remember { mutableStateOf<LiveKey?>(null) }
-    val active = entries.firstOrNull { it.item.key == focusedKey }
-    val colors = remember {
-        listOf(Color(0xFF6A3287), Color(0xFF174F84), Color(0xFF94395C), Color(0xFF11665C))
-    }
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().height(42.mpx),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            entries.forEachIndexed { index, entry ->
-                key(entry.item.key) {
-                    val focused = focusedKey == entry.item.key
-                    val height by androidx.compose.animation.core.animateDpAsState(
-                        if (focused) 42.mpx else 19.mpx,
-                        label = "Category thumbnail",
+    LazyColumn(
+        modifier = modifier.focusRequester(railFocus).focusGroup(),
+        contentPadding = PaddingValues(vertical = 8.mpx),
+        verticalArrangement = Arrangement.spacedBy(4.mpx),
+    ) {
+        itemsIndexed(entries, key = { _, entry -> entry.item.key.toString() }) { index, entry ->
+            var focused by remember { mutableStateOf(false) }
+            val width by androidx.compose.animation.core.animateDpAsState(
+                if (focused) 280.mpx else 40.mpx,
+                label = "Catalogue category width",
+            )
+            Row(
+                Modifier.width(width).height(40.mpx)
+                    .clip(RoundedCornerShape(topEnd = 8.mpx, bottomEnd = 8.mpx))
+                    .background(if (focused) Color(0xFF174F84) else Color(0xDD10243A))
+                    .onFocusChanged { focused = it.isFocused }
+                    .onPreviewKeyEvent { event ->
+                        event.type == KeyEventType.KeyDown && when (event.key) {
+                            Key.DirectionRight -> runCatching { titleFocus.requestFocus() }.getOrDefault(false)
+                            Key.DirectionLeft -> true
+                            Key.DirectionUp -> index == 0
+                            Key.DirectionDown -> index == entries.lastIndex
+                            else -> false
+                        }
+                    }
+                    .clickable(onClickLabel = entry.label) { onSelect(entry.item.key) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(40.mpx).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    OwnTVIcon(entry.icon ?: OwnTVIcon.FOLDER, Color.White, Modifier.size(20.mpx))
+                }
+                if (focused) {
+                    Text(
+                        text = entry.label,
+                        style = stageText(18, 700),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    val shape = RoundedCornerShape(5.mpx)
-                    Box(
-                        Modifier.weight(if (focused) 3f else 1f)
-                            .height(height)
-                            .padding(horizontal = 1.mpx)
-                            .clip(shape)
-                            .background(colors[index % colors.size])
-                            .then(if (focused) Modifier.border(2.mpx, Color.White, shape) else Modifier)
-                            .then(if (index == 0) Modifier.focusRequester(stripFocus) else Modifier)
-                            .onFocusChanged { state ->
-                                if (state.isFocused) focusedKey = entry.item.key
-                                else if (focusedKey == entry.item.key) focusedKey = null
-                            }
-                            .onPreviewKeyEvent { event ->
-                                event.type == KeyEventType.KeyDown && when (event.key) {
-                                    Key.DirectionUp -> runCatching { titleFocus.requestFocus() }.getOrDefault(false)
-                                    Key.DirectionDown -> true
-                                    Key.DirectionLeft -> index == 0
-                                    Key.DirectionRight -> index == entries.lastIndex
-                                    else -> false
-                                }
-                            }
-                            .clickable(onClickLabel = entry.label) { onSelect(entry.item.key) },
-                    ) {
-                        androidx.compose.foundation.Image(
-                            painter = androidx.compose.ui.res.painterResource(artwork),
-                            contentDescription = entry.label,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                            alpha = if (focused) 1f else 0.72f,
+                    entry.count?.let { count ->
+                        Text(
+                            text = tv.own.owntv.ui.components.formatCount(count),
+                            style = stageText(16, 700),
+                            color = Color.White,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.mpx),
                         )
                     }
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(30.mpx), contentAlignment = Alignment.CenterStart) {
-            if (active != null) {
-                val count = active.count
-                Text(
-                    if (count == null) active.label else "${active.label}  ·  $count",
-                    style = stageText(22, 700),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }
 """
+source = source.replace(
+    "import androidx.compose.foundation.clickable",
+    "import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.focusGroup",
+    1,
+)
 # The artwork outline follows actual focus in the two single-row carousels.
 source = source.replace(
     "                                            if (selected) {\n                                                val stroke",

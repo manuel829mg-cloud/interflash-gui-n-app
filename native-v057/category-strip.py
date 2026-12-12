@@ -1,4 +1,4 @@
-"""Show the full category strip in the Movies and Series carousel."""
+"""Place the compact category rail below the artwork in Movies and Series."""
 from pathlib import Path
 
 path = Path(
@@ -83,7 +83,7 @@ private fun CinemaCategoryRail(
             var focused by remember { mutableStateOf(false) }
             val width by androidx.compose.animation.core.animateDpAsState(
                 if (focused) 280.mpx else 40.mpx,
-                label = "",
+                label = "Ancho de la categoría",
             )
             Row(
                 Modifier.width(width).height(40.mpx)

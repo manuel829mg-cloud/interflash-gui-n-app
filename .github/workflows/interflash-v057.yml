@@ -1,7 +1,7 @@
-name: Inter Flash TV 1.28 - Categorías en Películas y Series
+name: Inter Flash TV 1.29 - Categorías en Películas y Series
 on:
   push:
-    branches: ['fix/v128-lower-category-rail']
+    branches: ['fix/v129-platform-folders']
     paths: ['native-v057/category-strip.py', 'native-v057/CountryFolderFlags.kt.inc', 'native-v057/vivord-catalog.py', 'native-v057/VivoRD.m3u8', 'native-v057/menu-art/**', 'native-v057/interflash-zte-shortcuts.py', 'native-v057/interflash-v118-catalogue-navigation.py', 'native-v057/movie-startup.py', 'native-v057/movie-sheet.py', 'native-v057/MovieSelectionSheet.kt.inc', 'native-v057/interflash-v096-premium-blue-latino.py', 'native-v057/interflash-v102-full-carousel.py', 'native-v057/interflash-v103-library-wall.py', '.github/workflows/interflash-v057.yml']
   workflow_dispatch:
 permissions:
@@ -1118,11 +1118,67 @@ jobs:
         run: python3 native-v057/category-strip.py
       - name: Add VivoRD live channels
         run: python3 native-v057/vivord-catalog.py
+      - name: Add platform folders and remote hints
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          s=p.read_text()
+          def edit(a,b):
+              global s
+              assert a in s,a
+              s=s.replace(a,b,1)
+          edit(".padding(start = if (stripEntries.isEmpty()) 0.mpx else 42.mpx)","")
+          edit("entries = stripEntries,", """heading = if (opensMovieSheet) "Explorar películas por plataforma" else "Explorar series por plataforma",
+                          entries = stripEntries.sortedBy { entry ->
+                              val name = (entry.item.title.orEmpty() + " " + entry.label).lowercase()
+                              when {
+                                  "netflix" in name -> 0
+                                  "disney" in name && "disney channel" !in name -> 1
+                                  "hbo" in name || "max streaming" in name -> 2
+                                  "prime" in name || "amazon" in name -> 3
+                                  else -> 4
+                              }
+                          },""")
+          edit("Modifier.align(Alignment.TopStart).fillMaxHeight().padding(top = 416.mpx).width(280.mpx)", "Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = edge).padding(top = 504.mpx)")
+          edit("private fun CinemaCategoryRail(", "private fun CinemaCategoryRail(\n    heading: String,")
+          edit("""    LazyColumn(
+                  modifier = modifier.focusRequester(railFocus).focusGroup(),
+                  contentPadding = PaddingValues(vertical = 8.mpx),
+                  verticalArrangement = Arrangement.spacedBy(4.mpx),""","""    var inFolders by remember { mutableStateOf(false) }
+              Column(modifier.background(Color(0xF0081D34), RoundedCornerShape(14.mpx)).padding(10.mpx)) {
+                  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                      OwnTVIcon(OwnTVIcon.FOLDER, Color(0xFF86F4FF), Modifier.size(24.mpx))
+                      Text(heading, style = stageText(23, 700), color = Color.White, modifier = Modifier.weight(1f).padding(start = 8.mpx))
+                      Text(if (inFolders) "Presiona OK para abrir" else "↓  Bajar a las carpetas", style = stageText(18, 700), color = Color(0xFF86F4FF))
+                  }
+              androidx.compose.foundation.lazy.LazyRow(
+                  modifier = Modifier.fillMaxWidth().focusRequester(railFocus).onFocusChanged { inFolders = it.hasFocus }.focusGroup(),
+                  contentPadding = PaddingValues(top = 8.mpx),
+                  horizontalArrangement = Arrangement.spacedBy(10.mpx),""")
+          s=s.rstrip()+"\n}\n"
+          edit("280.mpx else 40.mpx","296.mpx else 144.mpx")
+          edit("""Modifier.width(width).height(40.mpx)
+                              .clip(RoundedCornerShape(topEnd = 8.mpx, bottomEnd = 8.mpx))""","""Modifier.width(width).height(58.mpx)
+                              .clip(RoundedCornerShape(10.mpx))
+                              .border(if (focused) 3.mpx else 1.mpx, if (focused) Color(0xFF66FFFF) else Color(0xFF416889), RoundedCornerShape(10.mpx))""")
+          edit("""Key.DirectionRight -> runCatching { titleFocus.requestFocus() }.getOrDefault(false)
+                                      Key.DirectionLeft -> true
+                                      Key.DirectionUp -> index == 0
+                                      Key.DirectionDown -> index == entries.lastIndex""","""Key.DirectionUp -> { titleFocus.requestFocus(); true }
+                                      Key.DirectionLeft -> index == 0
+                                      Key.DirectionRight -> index == entries.lastIndex
+                                      Key.DirectionDown -> true""")
+          edit("Box(Modifier.width(40.mpx).fillMaxHeight()", """OwnTVIcon(OwnTVIcon.FOLDER, if (focused) Color(0xFF66FFFF) else Color.White, Modifier.padding(start = 9.mpx).size(19.mpx))
+                          Box(Modifier.width(if (focused) 82.mpx else 112.mpx).fillMaxHeight()""")
+          edit("OwnTVIcon(entry.icon ?: OwnTVIcon.FOLDER, Color.White, Modifier.size(20.mpx))","""if (!focused) Text(entry.label, style = stageText(16, 700), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 5.mpx))""")
+          p.write_text(s)
+          PY
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '128'
-          VERSION_NAME: '1.28'
+          VERSION_CODE: '129'
+          VERSION_NAME: '1.29'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -1198,31 +1254,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='128' versionName='1.28'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='129' versionName='1.29'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.28-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.29-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.28-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.28-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.29-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.29-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v1.28-INSTALABLE-NAVEGACION
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.28-INSTALABLE.apk
+          name: InterFlashTV-v1.29-INSTALABLE-NAVEGACION
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.29-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v1.28-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v1.29-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2

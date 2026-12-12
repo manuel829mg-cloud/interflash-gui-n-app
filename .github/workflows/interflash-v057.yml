@@ -1173,7 +1173,32 @@ jobs:
                           Box(Modifier.width(if (focused) 82.mpx else 112.mpx).fillMaxHeight()""")
           edit("OwnTVIcon(entry.icon ?: OwnTVIcon.FOLDER, Color.White, Modifier.size(20.mpx))","""if (!focused) Text(entry.label, style = stageText(16, 700), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 5.mpx))""")
           p.write_text(s)
+          labels = [('if_browse_movies','Explorar películas por plataforma','Browse movies by platform'),('if_browse_series','Explorar series por plataforma','Browse series by platform'),('if_open_folder','Presiona OK para abrir','Press OK to open'),('if_go_folders','↓  Bajar a las carpetas','↓  Go to folders')]
+          for folder,col in [('values',2),('values-es',1)]:
+              out=p.parents[7]/'res'/folder/'strings_platforms.xml'
+              assert out.parent.is_dir(),out
+              out.write_text('<resources>'+''.join(f'<string name="{x[0]}">{x[col]}</string>' for x in labels)+'</resources>')
+          for key,es,en in labels:
+              edit('"'+es+'"','stringResource(tv.own.owntv.R.string.'+key+')')
+          a=s.index('                    val name = (entry.item.title ?: entry.label).lowercase()',s.index('private fun CinemaCategoryRail'))
+          b=s.index('                    if (logo != null)',a)
+          fn=s[a:b].replace('val logo = when','return when')
+          s=s[:a]+'                    val logo = platformLogo(entry)\n'+s[b:]+'\nprivate fun platformLogo(entry: LiveCategoryEntry): Int? {\n'+fn+'}\n'
+          a=s.index('                    val name = ',s.index('entries = stripEntries.sortedBy'))
+          b=s.index('                        else -> 4',a)
+          s=s[:a]+"""                    when (platformLogo(entry)) {
+                                  tv.own.owntv.R.drawable.if_brand_netflix -> 0
+                                  tv.own.owntv.R.drawable.if_brand_disney -> 1
+                                  tv.own.owntv.R.drawable.if_brand_hbo -> 2
+                                  tv.own.owntv.R.drawable.if_brand_prime -> 3
+          """+s[b:]
+          p.write_text(s)
           PY
+          cd native-source/InterFlashTV-OwnTV
+          for term in amazon disney 'disney channel' hbo 'max streaming' netflix prime; do
+            python3 tools/i18n/check_hardcoded_strings.py classify-safe --path app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt --text "$term" --category technical
+          done
+          python3 tools/i18n/check_hardcoded_strings.py verify --bootstrap
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:

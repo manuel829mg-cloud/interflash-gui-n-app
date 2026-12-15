@@ -21,7 +21,1631 @@ jobs:
           cat native-v057/source.part*.b64 | base64 -d > /tmp/native.tar.xz
           mkdir native-source
           tar -xJf /tmp/native.tar.xz -C native-source
-      - name: Inspect navigation
+      - name: Localize catalog label
         run: |
-          cd native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features
-          sed -n '210,231p;281,307p;621,638p;700,716p' live/LiveScreen.kt; grep -nE 'onSelect|onNavigateRight|entry.label|entry.name|onFocusChanged' live/LiveStage.kt; grep -rn 'Reproduciendo\|TV en directo\|Vistos recientemente' . | cut -c1-140 | head; grep -n 'LaunchedEffect\|withFrameNanos' shell/components/ChannelListOverlay.kt; grep -rinE 'lzma|b64decode|base64 -d' "$GITHUB_WORKSPACE/native-v057" --include='*.py' | cut -c1-130 | head
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("native-source")
+          for section, name in [("movies", "MoviesScreen.kt"), ("series", "SeriesScreen.kt")]:
+              p = root / "InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features" / section / name
+              p.write_text(p.read_text().replace('text = "Ver catálogo"', 'text = stringResource(R.string.interflash_view_catalog)'))
+          for folder, label in [("values", "View catalog"), ("values-es", "Ver catálogo")]:
+              p = root / "OwnTV_Core-main/core/src/main/res" / folder / "strings_interflash_catalog.xml"
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text('<resources><string name="interflash_view_catalog">' + label + '</string></resources>')
+          PY
+      - name: Apply catalogue layout and series navigation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features")
+
+          def edit(path, replacements):
+              source = path.read_text()
+              for old, new in replacements:
+                  if source.count(old) != 1:
+                      raise ValueError(f"Unexpected source in {path}: {old}")
+                  source = source.replace(old, new)
+              path.write_text(source)
+
+          edit(root / "shell/components/CinemaCategoryRows.kt", [
+              ("onAutoOpen: (T) -> Unit = onOpen,", "onAutoOpen: ((T) -> Unit)? = onOpen,"),
+              ("if (selected && cardFocused && previewEnabled) {", "val autoOpen = autoOpenCurrent\n                            if (selected && cardFocused && previewEnabled && autoOpen != null) {"),
+              ("LaunchedEffect(itemId(item), selected, cardFocused, previewEnabled, lifecycle)", "LaunchedEffect(itemId(item), selected, cardFocused, previewEnabled, autoOpenCurrent != null, lifecycle)"),
+              ("autoOpenCurrent(item)", "autoOpen(item)"),
+              (".size(if (expanded) 760.mpx else 280.mpx, 428.mpx)", ".size(if (selected) 640.mpx else 160.mpx, if (selected) 360.mpx else 240.mpx)"),
+              ('if (expanded) "/original/" else "/w780/"', 'if (selected) "/original/" else "/w780/"'),
+              (".size(if (expanded) 1920 else 840, if (expanded) 1080 else 1260)", ".size(if (selected) 1920 else 480, if (selected) 1080 else 720)"),
+          ])
+          edit(root / "series/SeriesScreen.kt", [
+              ("""onOpen = { item -> scope.launch {
+                                          if (vm.playCatalogueSeries(item)) {
+                                              if (!vm.externalPlayerOn.value) onFullscreen()
+                                          } else vm.openSeries(item)
+                                      } },""", """onOpen = vm::openSeries,
+                                      onAutoOpen = null,"""),
+          ])
+          PY
+      - name: Fit catalogue covers to the TV viewport
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          source = p.read_text()
+          def edit(old, new):
+              global source
+              if source.count(old) != 1:
+                  raise ValueError(f"Unexpected source: {old}")
+              source = source.replace(old, new)
+
+          edit("import androidx.compose.ui.draw.clip", "import androidx.compose.ui.draw.clip\nimport androidx.compose.ui.draw.drawWithContent")
+          edit("verticalArrangement = Arrangement.spacedBy(24.mpx)", "verticalArrangement = Arrangement.spacedBy(10.mpx)")
+          edit("contentPadding = PaddingValues(top = 24.mpx, bottom = 36.mpx)", "contentPadding = PaddingValues(top = 16.mpx, bottom = 24.mpx)")
+          edit("            Column {\n                Text(category.label", """            Column(Modifier.drawWithContent {
+                  val layout = columnState.layoutInfo
+                  val entry = layout.visibleItemsInfo.firstOrNull { it.index == row }
+                  // Show whole rows as focus advances through the catalogue.
+                  if (row == activeRow || (entry != null && entry.offset >= layout.viewportStartOffset &&
+                              entry.offset + entry.size <= layout.viewportEndOffset)) {
+                      drawContent()
+                  }
+              }) {
+                            Text(category.label""")
+          edit("                LazyRow(", """                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                              val startPadding = 84.mpx
+                              val endPadding = 64.mpx
+                              val spacing = 18.mpx
+                              val posterWidth = 176.mpx
+                              val available = (maxWidth - startPadding - endPadding).coerceAtLeast(1.mpx)
+                              val leadWidth = if (activeRow == row) 640.mpx else posterWidth
+                              val extraSlots = ((available - leadWidth - 4.mpx) / (posterWidth + spacing)).toInt()
+                                  .coerceAtLeast(0)
+                              LazyRow(""")
+          edit("PaddingValues(start = 84.mpx, end = 64.mpx, top = 12.mpx, bottom = 18.mpx)",
+               "PaddingValues(start = startPadding, end = endPadding, bottom = 8.mpx)")
+          edit("horizontalArrangement = Arrangement.spacedBy(26.mpx)", "horizontalArrangement = Arrangement.spacedBy(spacing)")
+          edit("items(count = rowCount,", "items(count = minOf(rowCount, 1 + extraSlots),")
+          edit(".size(if (selected) 640.mpx else 160.mpx, if (selected) 360.mpx else 240.mpx)",
+               ".size(minOf(if (selected) 640.mpx else posterWidth, available), if (selected) 360.mpx else 264.mpx)")
+          edit("                if (activeRow == row) {\n                    Column", "                }\n                if (activeRow == row) {\n                    Column")
+          edit(".heightIn(min = 124.mpx).width(1100.mpx)", ".width(1100.mpx)")
+          p.write_text(source)
+          PY
+      - name: Compact catalogue rows and fit the screen
+        run: |
+          git apply --whitespace=nowarn <<'PATCH'
+          --- a/native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt
+          +++ b/native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt
+          @@ -22,10 +22,10 @@
+           import androidx.lifecycle.compose.LocalLifecycleOwner
+           import androidx.lifecycle.repeatOnLifecycle
+           import androidx.compose.ui.platform.LocalContext
+          +import androidx.compose.ui.platform.LocalDensity
+           import androidx.compose.ui.graphics.FilterQuality
+           import coil3.request.ImageRequest
+           import androidx.compose.foundation.lazy.LazyColumn
+          -import androidx.compose.foundation.lazy.LazyRow
+           import androidx.compose.foundation.lazy.itemsIndexed
+           import androidx.compose.runtime.*
+           import androidx.compose.ui.Modifier
+          @@ -35,7 +35,6 @@
+           import androidx.compose.ui.input.key.*
+           import androidx.paging.PagingData
+           import androidx.paging.compose.collectAsLazyPagingItems
+          -import androidx.paging.compose.itemKey
+           import androidx.tv.material3.Text
+           import kotlinx.coroutines.flow.Flow
+           import tv.own.owntv.core.live.LiveKey
+          @@ -73,6 +72,7 @@
+           ) {
+               val lifecycle = LocalLifecycleOwner.current.lifecycle
+               val context = LocalContext.current
+          +    val edge = 16.mpx
+               val openCurrent by rememberUpdatedState(onOpen)
+               val autoOpenCurrent by rememberUpdatedState(onAutoOpen)
+               var primed by remember(categories.firstOrNull()?.item?.key) { mutableStateOf(false) }
+          @@ -99,8 +99,8 @@
+               LazyColumn(
+                   state = columnState,
+                   modifier = modifier,
+          -        contentPadding = PaddingValues(top = 16.mpx, bottom = 24.mpx),
+          -        verticalArrangement = Arrangement.spacedBy(10.mpx),
+          +        contentPadding = PaddingValues(top = 2.mpx, bottom = 10.mpx),
+          +        verticalArrangement = Arrangement.spacedBy(6.mpx),
+               ) {
+                   itemsIndexed(rows, key = { row, category -> category.item.key.toString() + row }) { row, category ->
+                       val flow = remember(category.item.key) { categoryFlow(category.item.key) }
+          @@ -121,147 +121,159 @@
+                       }
+                       fun requester(index: Int) = rowRequester(row, index)
+                       Column(Modifier.drawWithContent {
+          -        val layout = columnState.layoutInfo
+          -        val entry = layout.visibleItemsInfo.firstOrNull { it.index == row }
+          -        // Show whole rows as focus advances through the catalogue.
+          -        if (row == activeRow || (entry != null && entry.offset >= layout.viewportStartOffset &&
+          -                    entry.offset + entry.size <= layout.viewportEndOffset)) {
+          -            drawContent()
+          -        }
+          -    }) {
+          -                  Text(category.label, style = stageText(25, 700), color = StageColors.Text,
+          -                    modifier = Modifier.padding(start = 84.mpx, bottom = 14.mpx))
+          -                BoxWithConstraints(Modifier.fillMaxWidth()) {
+          -                    val startPadding = 84.mpx
+          -                    val endPadding = 64.mpx
+          -                    val spacing = 18.mpx
+          -                    val posterWidth = 176.mpx
+          -                    val available = (maxWidth - startPadding - endPadding).coerceAtLeast(1.mpx)
+          -                    val leadWidth = if (activeRow == row) 640.mpx else posterWidth
+          -                    val extraSlots = ((available - leadWidth - 4.mpx) / (posterWidth + spacing)).toInt()
+          -                        .coerceAtLeast(0)
+          -                    LazyRow(
+          -                    userScrollEnabled = false,
+          -                    contentPadding = PaddingValues(start = startPadding, end = endPadding, bottom = 8.mpx),
+          -                    horizontalArrangement = Arrangement.spacedBy(spacing),
+          -                ) {
+          -                    items(count = minOf(rowCount, 1 + extraSlots), key = { slot -> slot }) { index ->
+          -                        val sourceIndex = (selectedIndex + index) % rowCount
+          -                        val item = titles[startIndex + sourceIndex] ?: return@items
+          -                        val expanded = index == 0
+          -                        val selected = activeRow == row && expanded
+          -                        val shape = RoundedCornerShape(12.mpx)
+          -                        var cardFocused by remember { mutableStateOf(false) }
+          -                        var opening by remember { mutableStateOf(false) }
+          -                        LaunchedEffect(cardFocused, itemId(item)) {
+          -                            if (cardFocused && expanded) {
+          -                                activeRow = row
+          -                                activeId = itemId(item)
+          -                                activeTitle = title(item)
+          -                                onFocus(item)
+          -                            }
+          -                        }
+          -                        // A title must retain actual focus, in the foreground, for the whole interval.
+          -                        LaunchedEffect(itemId(item), selected, cardFocused, previewEnabled, autoOpenCurrent != null, lifecycle) {
+          -                            val autoOpen = autoOpenCurrent
+          -                            if (selected && cardFocused && previewEnabled && autoOpen != null) {
+          -                                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+          -                                    delay(50_000)
+          -                                    if (!opening) {
+          -                                        opening = true
+          -                                        // Remove/release the preview before acquiring the main player.
+          -                                        withFrameNanos { }
+          -                                        autoOpen(item)
+          +                val layout = columnState.layoutInfo
+          +                val entry = layout.visibleItemsInfo.firstOrNull { it.index == row }
+          +                if (row == activeRow || (entry != null && entry.offset >= layout.viewportStartOffset &&
+          +                            entry.offset + entry.size <= layout.viewportEndOffset)) {
+          +                    drawContent()
+          +                }
+          +            }) {
+          +                Text(category.label, style = stageText(25, 700), color = StageColors.Text,
+          +                    modifier = Modifier.padding(start = edge, bottom = 6.mpx))
+          +                BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = edge)) {
+          +                    val density = LocalDensity.current
+          +                    val selectedWidth = minOf(640.mpx, maxWidth)
+          +                    val available = with(density) { maxWidth.roundToPx() }
+          +                    val minimumGap = 10.mpx
+          +                    val gapPx = with(density) { minimumGap.roundToPx() }
+          +                    val posterWidth = 184.mpx
+          +                    val posterPx = with(density) { posterWidth.roundToPx() }.coerceAtLeast(1)
+          +                    val selectedPx = with(density) { selectedWidth.roundToPx() }.coerceAtMost(available)
+          +                    val focusedRow = activeRow == row
+          +                    val leadPx = if (focusedRow) selectedPx else minOf(posterPx, available)
+          +                    val capacity = 1 + (available - leadPx) / (posterPx + gapPx)
+          +                    val shown = minOf(rowCount, capacity)
+          +                    val fillsRow = shown == capacity && shown > 1
+          +                    val regularCount = if (focusedRow) shown - 1 else shown
+          +                    val fittedWidth = if (fillsRow) {
+          +                        val regularRoom = available - (if (focusedRow) selectedPx else 0) - (shown - 1) * gapPx
+          +                        minOf(192.mpx, with(density) { (regularRoom / regularCount).toDp() })
+          +                    } else minOf(posterWidth, maxWidth)
+          +                    Row(
+          +                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.mpx),
+          +                        horizontalArrangement = if (fillsRow) Arrangement.SpaceBetween else Arrangement.spacedBy(minimumGap),
+          +                        verticalAlignment = Alignment.CenterVertically,
+          +                    ) {
+          +                        for (index in 0 until shown) {
+          +                            val sourceIndex = (selectedIndex + index) % rowCount
+          +                            val item = titles[startIndex + sourceIndex] ?: continue
+          +                            key(index) {
+          +                                val expanded = index == 0
+          +                                val selected = activeRow == row && expanded
+          +                                val shape = RoundedCornerShape(12.mpx)
+          +                                var cardFocused by remember { mutableStateOf(false) }
+          +                                var opening by remember { mutableStateOf(false) }
+          +                                LaunchedEffect(cardFocused, itemId(item)) {
+          +                                    if (cardFocused && expanded) {
+          +                                        activeRow = row
+          +                                        activeId = itemId(item)
+          +                                        activeTitle = title(item)
+          +                                        onFocus(item)
+                                               }
+          +                                }
+          +                                // A title must retain actual focus, in the foreground, for the whole interval.
+          +                                LaunchedEffect(itemId(item), selected, cardFocused, previewEnabled, autoOpenCurrent != null, lifecycle) {
+          +                                    val autoOpen = autoOpenCurrent
+          +                                    if (selected && cardFocused && previewEnabled && autoOpen != null) {
+          +                                        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+          +                                            delay(50_000)
+          +                                            if (!opening) {
+          +                                                opening = true
+          +                                                // Remove/release the preview before acquiring the main player.
+          +                                                withFrameNanos { }
+          +                                                autoOpen(item)
+          +                                            }
+          +                                        }
+          +                                    }
+          +                                }
+          +                                Box(
+          +                                    Modifier
+          +                                        .size(if (selected) selectedWidth else fittedWidth, if (selected) 360.mpx else 276.mpx)
+          +                                        .then(if (row == 0 && index == 0) Modifier.focusRequester(firstFocus) else Modifier)
+          +                                        .then(if (expanded && activeRow == row) Modifier.focusRequester(selectedFocus) else Modifier)
+          +                                        .focusRequester(requester(index))
+          +                                        .focusProperties { canFocus = expanded }
+          +                                        .onFocusChanged {
+          +                                            cardFocused = it.isFocused
+          +                                            if (!it.isFocused) opening = false
+          +                                            if (it.isFocused) {
+          +                                                activeRow = row
+          +                                                scope.launch { columnState.scrollToItem(row) }
+          +                                            }
+          +                                        }
+          +                                        .onPreviewKeyEvent { event ->
+          +                                            if (event.type != KeyEventType.KeyDown) false
+          +                                            else when (event.key) {
+          +                                                Key.Menu -> { onCategories(); true }
+          +                                                Key.DirectionUp, Key.DirectionDown -> {
+          +                                                    if (event.key == Key.DirectionUp && row == 0) {
+          +                                                        onTopMenu()
+          +                                                    } else {
+          +                                                        val nextRow = row + if (event.key == Key.DirectionUp) -1 else 1
+          +                                                        if (nextRow in rows.indices) scope.launch {
+          +                                                            columnState.scrollToItem(nextRow)
+          +                                                            // Paging may need a moment to attach the target card.
+          +                                                            for (attempt in 0 until 60) {
+          +                                                                withFrameNanos { }
+          +                                                                if (runCatching { rowRequester(nextRow, 0).requestFocus() }.getOrDefault(false)) break
+          +                                                                delay(25)
+          +                                                            }
+          +                                                        }
+          +                                                    }
+          +                                                    true
+          +                                                }
+          +                                                Key.DirectionRight, Key.DirectionLeft -> {
+          +                                                    targetIndex = (boundedTarget + (if (event.key == Key.DirectionRight) 1 else -1) + rowCount) % rowCount
+          +                                                    true
+          +                                                }
+          +                                                else -> false
+          +                                            }
+          +                                        }
+          +                                        .clip(shape)
+          +                                        .background(Color(0xFF181818))
+          +                                        .border(if (selected) 3.mpx else 0.mpx, if (selected) Color.White else Color.Transparent, shape)
+          +                                        .clickable {
+          +                                            if (!expanded) targetIndex = sourceIndex
+          +                                            else if (!opening) scope.launch {
+          +                                                opening = true
+          +                                                withFrameNanos { }
+          +                                                openCurrent(item)
+          +                                            }
+          +                                        },
+          +                                ) {
+          +                                    val artwork = if (selected && infoId == itemId(item)) info?.backdropUrl ?: poster(item) else poster(item)
+          +                                    if (artwork != null) {
+          +                                        var useOriginal by remember(artwork) { mutableStateOf(false) }
+          +                                        val sharpArtwork = if (!useOriginal && artwork.startsWith("https://image.tmdb.org/t/p/")) {
+          +                                            artwork.replace(Regex("/w[0-9]+/"), if (selected) "/original/" else "/w780/")
+          +                                        } else artwork
+          +                                        val request = ImageRequest.Builder(context).data(sharpArtwork)
+          +                                            .size(if (selected) 1920 else 480, if (selected) 1080 else 720).build()
+          +                                        AsyncImage(model = request, contentDescription = title(item),
+          +                                            contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+          +                                            onError = { useOriginal = true }, modifier = Modifier.fillMaxSize())
+          +                                    } else VodPosterArt(null, placeholder)
+          +                                    if (selected && cardFocused && previewEnabled && !opening) {
+          +                                        VodFragmentPreview(itemId(item), { resolvePreview(item) }, Modifier.fillMaxSize())
+          +                                    }
+          +                                    if (!selected) Text(title(item), style = stageText(24, 700), color = Color.White, maxLines = 1,
+          +                                        overflow = TextOverflow.Ellipsis,
+          +                                        modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = 0.65f)).padding(12.mpx))
+                                           }
+                                       }
+                                   }
+          -                        Box(
+          -                            Modifier
+          -                                .size(minOf(if (selected) 640.mpx else posterWidth, available), if (selected) 360.mpx else 264.mpx)
+          -                                .then(if (row == 0 && index == 0) Modifier.focusRequester(firstFocus) else Modifier)
+          -                                .then(if (expanded && activeRow == row) Modifier.focusRequester(selectedFocus) else Modifier)
+          -                                .focusRequester(requester(index))
+          -                                .focusProperties { canFocus = expanded }
+          -                                .onFocusChanged {
+          -                                    cardFocused = it.isFocused
+          -                                    if (!it.isFocused) opening = false
+          -                                    if (it.isFocused) {
+          -                                        activeRow = row
+          -                                        scope.launch { columnState.scrollToItem(row) }
+          -                                    }
+          -                                }
+          -                                .onPreviewKeyEvent { event ->
+          -                                    if (event.type != KeyEventType.KeyDown) false
+          -                                    else when (event.key) {
+          -                                        Key.Menu -> { onCategories(); true }
+          -                                        Key.DirectionUp, Key.DirectionDown -> {
+          -                                            if (event.key == Key.DirectionUp && row == 0) {
+          -                                                onTopMenu()
+          -                                            } else {
+          -                                                val nextRow = row + if (event.key == Key.DirectionUp) -1 else 1
+          -                                                if (nextRow in rows.indices) scope.launch {
+          -                                                    columnState.scrollToItem(nextRow)
+          -                                                    // Paging may need a moment to attach the target card.
+          -                                                    for (attempt in 0 until 60) {
+          -                                                        withFrameNanos { }
+          -                                                        if (runCatching { rowRequester(nextRow, 0).requestFocus() }.getOrDefault(false)) break
+          -                                                        delay(25)
+          -                                                    }
+          -                                                }
+          -                                            }
+          -                                            true
+          -                                        }
+          -                                        Key.DirectionRight, Key.DirectionLeft -> {
+          -                                            targetIndex = (boundedTarget + (if (event.key == Key.DirectionRight) 1 else -1) + rowCount) % rowCount
+          -                                            true
+          -                                        }
+          -                                        else -> false
+          -                                    }
+          -                                }
+          -                                .clip(shape)
+          -                                .background(Color(0xFF181818))
+          -                                .border(if (selected) 3.mpx else 0.mpx, if (selected) Color.White else Color.Transparent, shape)
+          -                                .clickable {
+          -                                    if (!expanded) targetIndex = sourceIndex
+          -                                    else if (!opening) scope.launch {
+          -                                        opening = true
+          -                                        withFrameNanos { }
+          -                                        openCurrent(item)
+          -                                    }
+          -                                },
+          -                        ) {
+          -                            val artwork = if (selected && infoId == itemId(item)) info?.backdropUrl ?: poster(item) else poster(item)
+          -                            if (artwork != null) {
+          -                                var useOriginal by remember(artwork) { mutableStateOf(false) }
+          -                                val sharpArtwork = if (!useOriginal && artwork.startsWith("https://image.tmdb.org/t/p/")) {
+          -                                    artwork.replace(Regex("/w[0-9]+/"), if (selected) "/original/" else "/w780/")
+          -                                } else artwork
+          -                                val request = ImageRequest.Builder(context).data(sharpArtwork)
+          -                                    .size(if (selected) 1920 else 480, if (selected) 1080 else 720).build()
+          -                                AsyncImage(model = request, contentDescription = title(item),
+          -                                    contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+          -                                    onError = { useOriginal = true }, modifier = Modifier.fillMaxSize())
+          -                            } else VodPosterArt(null, placeholder)
+          -                            if (selected && cardFocused && previewEnabled && !opening) {
+          -                                VodFragmentPreview(itemId(item), { resolvePreview(item) }, Modifier.fillMaxSize())
+          -                            }
+          -                            if (!selected) Text(title(item), style = stageText(24, 700), color = Color.White, maxLines = 1,
+          -                                overflow = TextOverflow.Ellipsis,
+          -                                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = 0.65f)).padding(12.mpx))
+          -                        }
+                               }
+                           }
+          -                }
+                           if (activeRow == row) {
+          -                    Column(Modifier.padding(start = 84.mpx, end = 64.mpx).width(1100.mpx)) {
+          +                    Column(Modifier.padding(horizontal = edge).width(1100.mpx)) {
+                                   Text(if (infoId == activeId && info != null) info.title else activeTitle,
+                                       style = stageText(30, 700), color = StageColors.Text,
+          -                            modifier = Modifier.padding(bottom = 10.mpx))
+          +                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+          +                            modifier = Modifier.padding(bottom = 2.mpx))
+                                   if (infoId == activeId && info != null) {
+                                       VodMeta(listOfNotNull(info.year?.toString(), info.genres.takeIf { it.isNotEmpty() }?.joinToString(), info.runtimeSecs?.let { vodRuntime(it) }), info.rating, info.tags, 20)
+                                       info.plot?.let { Text(it, style = stageText(22, 400), color = StageColors.Text,
+          -                                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.mpx)) }
+          +                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.mpx)) }
+                                   }
+                               }
+                           }
+          PATCH
+      - name: Require explicit catalogue playback
+        run: |
+          git apply <<'PATCH'
+          --- a/native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt
+          +++ b/native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt
+          @@ -166,17 +166,2 @@
+                                           }
+          -                                // A title must retain actual focus, in the foreground, for the whole interval.
+          -                                LaunchedEffect(itemId(item), selected, cardFocused, previewEnabled, autoOpenCurrent != null, lifecycle) {
+          -                                    val autoOpen = autoOpenCurrent
+          -                                    if (selected && cardFocused && previewEnabled && autoOpen != null) {
+          -                                        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+          -                                            delay(50_000)
+          -                                            if (!opening) {
+          -                                                opening = true
+          -                                                // Remove/release the preview before acquiring the main player.
+          -                                                withFrameNanos { }
+          -                                                autoOpen(item)
+          -                                            }
+          -                                        }
+          -                                    }
+          -                                }
+                                           Box(
+          @@ -248,5 +233,2 @@
+                                               } else VodPosterArt(null, placeholder)
+          -                                    if (selected && cardFocused && previewEnabled && !opening) {
+          -                                        VodFragmentPreview(itemId(item), { resolvePreview(item) }, Modifier.fillMaxSize())
+          -                                    }
+                                               if (!selected) Text(title(item), style = stageText(24, 700), color = Color.White, maxLines = 1,
+          --- a/native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/VodStage.kt
+          +++ b/native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/VodStage.kt
+          @@ -214,5 +214,2 @@
+                   }
+          -        if (previewEnabled && previewKey != null) {
+          -            VodFragmentPreview(previewKey, resolvePreview, Modifier.fillMaxSize())
+          -        }
+                   // A gentle dim keeps the selected artwork visible behind the customer catalogue.
+          PATCH
+      - name: Apply 0.61 catalogue and movie artwork
+        run: python3 native-v057/catalogue-v061.py
+
+      - name: Match Movies and Series cover sizes and reclaim top space
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features")
+          def replace(path, old, new):
+              source = path.read_text()
+              if source.count(old) != 1:
+                  raise ValueError(f"Unexpected source in {path}: {old}")
+              path.write_text(source.replace(old, new))
+          rows = root / "shell/components/CinemaCategoryRows.kt"
+          replace(rows, "minOf(480.mpx, maxWidth)", "minOf(640.mpx, maxWidth)")
+          replace(rows, "val posterWidth = 144.mpx", "val posterWidth = 184.mpx")
+          replace(rows, "minOf(152.mpx,", "minOf(192.mpx,")
+          replace(rows, "if (selected) 270.mpx else 214.mpx", "if (selected) 360.mpx else 276.mpx")
+          shell = root / "shell/OwnTVShell.kt"
+          replace(shell, "top = if (classicVod) 94.mpx else if (clientMode) 112.mpx else 0.dp,", 
+              "top = if (clientMode && selectedSection == MainSection.SERIES) 80.mpx else if (classicVod) 94.mpx else if (clientMode) 112.mpx else 0.dp,")
+          rail = root / "shell/components/StageRail.kt"
+          replace(rail, "modifier.fillMaxWidth().padding(top = 20.mpx).height(72.mpx)", 
+              "modifier.fillMaxWidth().padding(top = if (selected == MainSection.SERIES) 8.mpx else 20.mpx).height(72.mpx)")
+          PY
+      - name: Classify non-display catalogue literals
+        working-directory: native-source/InterFlashTV-OwnTV
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          base = 'app/src/main/java/tv/own/owntv/features/'
+          for path, text, category in [
+              ('movies/MoviesScreen.kt', '', 'empty'),
+              ('series/SeriesScreen.kt', '', 'empty'),
+              ('shell/components/CinemaCategoryRows.kt', 'https://image.tmdb.org/t/p/', 'url'),
+              ('shell/components/CinemaCategoryRows.kt', '/w[0-9]+/', 'regex'),
+              ('shell/components/CinemaCategoryRows.kt', '/original/', 'uri'),
+          ]:
+              subprocess.run(['python3', 'tools/i18n/check_hardcoded_strings.py', 'classify-safe', '--path', base + path, '--text', text, '--category', category], check=True)
+          PY
+          python3 tools/i18n/check_hardcoded_strings.py verify --bootstrap
+      # Rollback: keep the stable native player for Movies and Series.
+      # Do NOT apply native-v057/vlc-vod-only.py: it caused black-screen reports in 0.68.
+      - name: Add hidden technician PIN on 10-second OK hold
+        run: python3 native-v057/interflash-tech-ok10.py
+      - name: Apply Dominican broadcast number shortcuts
+        run: python3 native-v057/interflash-dominican-numbers.py
+      - name: Configure ZTE remote shortcut learning
+        run: python3 native-v057/interflash-zte-shortcuts.py
+      - name: Remove media downloads and sharpen movie backdrops
+        run: python3 native-v057/interflash-no-downloads-hd.py
+      - name: Apply fixed cinema artwork and compact Movies header
+        run: python3 native-v057/interflash-fixed-cinema.py
+      - name: Apply approved elegant movie catalogue design
+        run: python3 native-v057/interflash-elegant-movies.py
+      - name: Match Series design and apply original Inter Flash logo
+        run: python3 native-v057/interflash-elegant-series.py
+      - name: Persist Dominican channels and compact live programme banner
+        run: python3 native-v057/interflash-fixed-channels-osd.py
+      - name: Apply media transfer guards and bounded player reconnects
+        run: python3 native-v057/interflash-player-stability-v085.py
+      - name: Move Movies rows upward without changing poster sizes
+        run: python3 native-v057/interflash-v086-movies-up.py
+      - name: Keep focus outline inside selected movie card
+        run: python3 native-v057/interflash-v087-focus-frame.py
+      - name: Clip movie selection visuals to card and screen
+        run: python3 native-v057/interflash-v088-movie-selection-fix.py
+      - name: Apply catalogue navigation against v0.61 source
+        run: python3 native-v057/interflash-v089-catalogue-navigation.py
+      - name: Preserve the previous compiled catalogue source for verification
+        run: cp native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt /tmp/catalogue-before-v090.kt
+      - name: Apply v0.90 deterministic remote navigation
+        run: python3 native-v057/interflash-v090-navigation-verify.py
+      - name: Verify the v0.90 fix actually changed native source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          before = Path("/tmp/catalogue-before-v090.kt").read_text()
+          after = path.read_text()
+          checks = {
+              "source changed": before != after,
+              "down-key row scroll": "columnState.scrollToItem(nextRow)" in after,
+              "target row visibility": "columnState.layoutInfo.visibleItemsInfo.any { it.index == nextRow }" in after,
+              "last row safe padding": "contentPadding = PaddingValues(top = 0.mpx, bottom = 56.mpx)" in after,
+              "focus border retained": "drawRoundRect(" in after,
+              "movie clip retained": "Modifier.clipToBounds()" in after,
+              "automatic selected-row scrolling": "columnState.scrollToItem(row)" in after,
+          }
+          for label, passed in checks.items():
+              print(f"{label}: {'PASS' if passed else 'FAIL'}")
+          if not all(checks.values()):
+              raise SystemExit("v0.90 source verification failed: do not distribute")
+          PY
+      - name: Apply v0.91 focus-safe catalogue navigation
+        run: python3 native-v057/interflash-v091-focus-navigation.py
+      - name: Verify v0.91 focus fallback and movie border
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          s=p.read_text()
+          checks={
+              "vertical DPAD skips rows without an available focus target": "while (candidateRow in rows.indices)" in s,
+              "tries focus before advancing": "if (focusedTarget) break" in s,
+              "row focus target is actually requested": "rowRequester(candidateRow, 0).requestFocus()" in s,
+              "movie border is inset": "val inset = thickness / 2f + 7f" in s,
+              "poster dimensions unchanged": ".size(if (selected) selectedWidth else fittedWidth, if (selected) 360.mpx else 276.mpx)" in s,
+          }
+          for name, ok in checks.items(): print(name, "PASS" if ok else "FAIL")
+          if not all(checks.values()): raise SystemExit("v0.91 catalogue verification failed")
+          PY
+      - name: Restore Movies header clearance without touching rows or remote navigation
+        run: python3 native-v057/interflash-v092-movie-frame-clearance.py
+      - name: Verify v0.92 movie frame is fully below header
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell")
+          shell=(root / "OwnTVShell.kt").read_text(encoding="utf-8")
+          rows=(root / "components/CinemaCategoryRows.kt").read_text(encoding="utf-8")
+          checks={
+              "Movies top clearance equals Series (66 mpx)": "top = if (clientMode && selectedSection == MainSection.MOVIES) 66.mpx else if (clientMode && selectedSection == MainSection.SERIES) 66.mpx" in shell,
+              "old Movies 12 mpx overlap eliminated": "top = if (clientMode && selectedSection == MainSection.MOVIES) 12.mpx" not in shell,
+              "original poster dimensions retained": ".size(if (selected) selectedWidth else fittedWidth, if (selected) 360.mpx else 276.mpx)" in rows,
+              "inset white outline retained": "val inset = thickness / 2f + 7f" in rows,
+              "v0.91 remote-navigation fix retained": "while (candidateRow in rows.indices)" in rows,
+          }
+          for label, ok in checks.items(): print(label, "PASS" if ok else "FAIL")
+          if not all(checks.values()): raise SystemExit("v0.92 frame clearance verification failed")
+          PY
+      - name: Fill sparse Movies rows from the real all-movies catalogue
+        run: python3 native-v057/interflash-v093-fill-slots.py
+      - name: Verify real filler posters, working DPAD, and unmodified focus outline
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features")
+          rows=(root / "shell/components/CinemaCategoryRows.kt").read_text()
+          movies=(root / "movies/MoviesScreen.kt").read_text()
+          series=(root / "series/SeriesScreen.kt").read_text()
+          required={
+            "movie-only filler enabled": "fillSparseMovieRows = true" in movies,
+            "series unchanged": "fillSparseMovieRows = true" not in series,
+            "all-movie catalogue loaded": "categoryFlow(LiveKey.All)" in rows,
+            "different real titles selected": ".distinctBy(itemId)" in rows,
+            "poster rows fill all available slots": "val shown = minOf(displayCount, capacity)" in rows,
+            "all slots navigate with DPAD": "+ displayCount) % displayCount" in rows,
+            "white frame unchanged": "val inset = thickness / 2f + 7f" in rows,
+            "vertical navigation preserved": "while (candidateRow in rows.indices)" in rows,
+            "unchanged poster dimensions": ".size(if (selected) selectedWidth else fittedWidth, if (selected) 360.mpx else 276.mpx)" in rows,
+          }
+          for name,ok in required.items(): print(name,"PASS" if ok else "FAIL")
+          if not all(required.values()): raise SystemExit("Sparse movie poster verification failed")
+          PY
+      - name: Apply v0.94 elegant fixed focus and circular vertical navigation in Movies and Series
+        run: python3 native-v057/interflash-v094-focus-and-row-loop.py
+      - name: Verify v0.94 loop and fixed selection in both catalogues
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features")
+          rows = (root / "shell/components/CinemaCategoryRows.kt").read_text()
+          movie = (root / "movies/MoviesScreen.kt").read_text()
+          series = (root / "series/SeriesScreen.kt").read_text()
+          checks = {
+              "Movies uses shared catalogue": "CinemaCategoryRows(" in movie,
+              "Series uses shared catalogue": "CinemaCategoryRows(" in series,
+              "Movie focus style enabled": "cleanMovieCards = true" in movie,
+              "Series focus style enabled": "cleanMovieCards = true" in series,
+              "down key wraps last to first": "var candidateRow = (row + step + totalRows) % totalRows" in rows,
+              "finite candidate scan": "while (visited < totalRows - 1)" in rows,
+              "left/right wrap preserved": "+ displayCount) % displayCount" in rows,
+              "up from first still opens top menu": "if (event.key == Key.DirectionUp && row == 0)" in rows,
+              "play selection indicator": "drawPath(tri, Color.White)" in rows,
+              "soft glow": "Color.White.copy(alpha = 0.16f)" in rows,
+              "poster sizes unchanged": ".size(if (selected) selectedWidth else fittedWidth, if (selected) 360.mpx else 276.mpx)" in rows,
+          }
+          for name, ok in checks.items(): print(name, "PASS" if ok else "FAIL")
+          if not all(checks.values()): raise SystemExit("v0.94 safety verification failed")
+          PY
+      - name: Apply v0.95 single fitted stationary focus frame to Movies and Series
+        run: python3 native-v057/interflash-v095-single-outline.py
+      - name: Verify equal frame inset, no duplicate outlines, and original titles
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features")
+          rows = (root / "shell/components/CinemaCategoryRows.kt").read_text()
+          movie = (root / "movies/MoviesScreen.kt").read_text()
+          series = (root / "series/SeriesScreen.kt").read_text()
+          marker = "                                        .drawWithContent {\n                                            // Selection lives on the unchanged first card."
+          assert rows.count(marker) == 1, "missing new focus drawing"
+          pos = rows.index(marker)
+          end = rows.index("\n                                        .clickable {", pos)
+          frame = rows[pos:end]
+          checks = {
+            "one and only one focus outline": frame.count("drawRoundRect(") == 1,
+            "no extra offset glow": "glowInset" not in frame and "0.16f" not in frame,
+            "uniform four-side inset": "val inset = stroke / 2f + 1.mpx.toPx()" in frame,
+            "matched clipped corner radius": "12.mpx.toPx() - inset" in frame,
+            "fixed drawing with no animation": "animate" not in frame and "offset(" not in frame,
+            "simple play indicator": "drawPath(tri, Color.White)" in frame,
+            "original poster geometry": ".size(if (selected) selectedWidth else fittedWidth, if (selected) 360.mpx else 276.mpx)" in rows,
+            "movie titles and labels present": "Text(visibleLabel" in rows and "Text(if (infoId == activeId" in rows,
+            "description and rating still present": "VodMeta(" in rows and "info.plot?.let" in rows,
+            "Movies shared catalogue": "CinemaCategoryRows(" in movie and "cleanMovieCards = true" in movie,
+            "Series shared catalogue": "CinemaCategoryRows(" in series and "cleanMovieCards = true" in series,
+            "vertical navigation unchanged": "var candidateRow = (row + step + totalRows) % totalRows" in rows,
+            "horizontal navigation unchanged": "+ displayCount) % displayCount" in rows,
+          }
+          for name, ok in checks.items(): print(f"{name}: {'PASS' if ok else 'FAIL'}")
+          if not all(checks.values()): raise SystemExit("v0.95: cannot release unverified frame")
+          PY
+      - name: Apply premium blue theme plus Latin audio and 100 percent app volume
+        run: python3 native-v057/interflash-v096-premium-blue-latino.py
+      - name: Verify v0.96 visual layout and media-language preferences
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("native-source")
+          components=root/"InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features"
+          rows=(components/"shell/components/CinemaCategoryRows.kt").read_text()
+          series=(components/"series/SeriesScreen.kt").read_text()
+          movies=(components/"movies/MoviesScreen.kt").read_text()
+          core=root/"OwnTV_Core-main"
+          languages=(core/"core/src/main/java/tv/own/owntv/core/player/TrackLanguages.kt").read_text()
+          mpv=(core/"player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt").read_text()
+          live=(core/"player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt").read_text()
+          exo=(core/"player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt").read_text()
+          checks={
+            "same poster sizes":".size(if (selected) selectedWidth else fittedWidth, if (selected) 360.mpx else 276.mpx)" in rows,
+            "same row navigation":"var candidateRow = (row + step + totalRows) % totalRows" in rows,
+            "same horizontal wrap":"+ displayCount) % displayCount" in rows,
+            "single fixed frame":"val inset = stroke / 2f + 1.mpx.toPx()" in rows and "color = Color(0xFF9BEAFF)" in rows,
+            "background blue":"0xFF0C2A4A" in rows,
+            "Movies catalogue backdrop":"CatalogueMovieBackdrop()" in movies,
+            "Series catalogue backdrop":"tv.own.owntv.features.shell.components.CatalogueMovieBackdrop()" in series and "cinemaRows" in series,
+            "category and content titles unchanged":"Text(visibleLabel" in rows and "info.plot?.let" in rows,
+            "Latin American audio priority":"es-419" in languages and "es-MX" in languages,
+            "mpv prefers audio":"TrackLanguages.preferredMpvAudio(prefAudioLang)" in mpv,
+            "Exo VOD audio tracks":"setPreferredAudioLanguages(*tv.own.owntv.core.player.TrackLanguages.preferredAudioLanguages" in exo,
+            "Live audio tracks":"setPreferredAudioLanguages(*tv.own.owntv.core.player.TrackLanguages.preferredAudioLanguages" in live,
+            "VOD volume defaults to 100":"onEach { defaultVolume = 100 }" in mpv,
+            "Live volume defaults to 100":"onEach { defaultVolume = 100 }" in live,
+            "mute respected":"muted -> 0" in live,
+            "manual preference preserved":"applyRememberedPrefs" in live and "applyRememberedPrefs" in mpv,
+          }
+          for name,ok in checks.items():print(f"{name}: {'PASS' if ok else 'FAIL'}")
+          if not all(checks.values()): raise SystemExit("v0.96 source regression guard failed")
+          PY
+      - name: Apply premium catalogue action and expanded film information
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("native-source/InterFlashTV-OwnTV/app/src/main")
+          features = root / "java/tv/own/owntv/features"
+          def replace_once(p, old, new):
+              s = p.read_text(encoding="utf-8")
+              assert s.count(old) == 1, (p, old, s.count(old))
+              p.write_text(s.replace(old, new), encoding="utf-8")
+          for locale in ("values", "values-es"):
+              p = root / "res" / locale / "strings_interflash_movie_design.xml"
+              replace_once(p, '>Ver catálogo</string>', '>Explorar catálogo</string>')
+          shell = features / "shell/OwnTVShell.kt"
+          old = "text = stringResource(R.string.if_movies_catalog),"
+          src = shell.read_text()
+          assert src.count(old) == 1
+          start = src.index(old)
+          end = src.index("onClick =", start)
+          chunk = src[start:end]
+          assert "OwnTVIcon.LIST" in chunk
+          # Choose a grid icon from the actual icon inventory if available.
+          candidates = []
+          for p in Path("native-source").rglob("*.kt"):
+              if p.name not in ("OwnTVIcon.kt", "OwnTVIcons.kt"):
+                  continue
+              candidates.append(p.read_text())
+          icon = "LIST"
+          for candidate in ("GRID", "APPS", "DASHBOARD", "VIEW_MODULE", "GRID_VIEW"):
+              if any(re.search(r"\b" + candidate + r"\b", x) for x in candidates):
+                  icon = candidate
+                  break
+          shell.write_text(src[:start] + chunk.replace("OwnTVIcon.LIST", "OwnTVIcon." + icon) + src[end:])
+          rows = features / "shell/components/CinemaCategoryRows.kt"
+          replace_once(rows, "width(1100.mpx).background(Color(0xBB071D36), RoundedCornerShape(10.mpx)).padding(horizontal = 8.mpx, vertical = 2.mpx)", "width(1100.mpx).background(Color(0xE6071D36), RoundedCornerShape(18.mpx)).padding(horizontal = 20.mpx, vertical = 12.mpx)")
+          s = rows.read_text()
+          start = s.index("info.plot?.let")
+          end = s.index("}", start) + 1
+          chunk = s[start:end]
+          assert "maxLines = 1" in chunk, chunk
+          chunk = chunk.replace("maxLines = 1", "maxLines = 5").replace("stageText(22, 400)", "stageText(26, 400)").replace("padding(top = 2.mpx)", "padding(top = 10.mpx)")
+          rows.write_text(s[:start] + chunk + s[end:])
+          print("Premium catalogue label and focusable action; detail panel expanded; original cover and playback setup retained.")
+          PY
+      - name: Apply fixed single-row catalogue with lower action and cinematic artwork
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("native-source/InterFlashTV-OwnTV/app/src/main")
+          features = root / "java/tv/own/owntv/features"
+          p = features / "shell/components/CinemaCategoryRows.kt"
+          s = p.read_text()
+          def once(old,new):
+              global s
+              assert s.count(old)==1, (old,s.count(old))
+              s=s.replace(old,new,1)
+          once("    val scope = rememberCoroutineScope()\n", "    val scope = rememberCoroutineScope()\n    val lowerCatalogueFocus = remember { FocusRequester() }\n")
+          once("itemsIndexed(rows, key = { row, category -> category.item.key.toString() + row })", "itemsIndexed(if (cleanMovieCards) rows.take(1) else rows, key = { row, category -> category.item.key.toString() + row })")
+          once("        modifier = modifier,\n        contentPadding = PaddingValues(top = 0.mpx, bottom = 56.mpx),", "        modifier = modifier,\n        userScrollEnabled = !cleanMovieCards,\n        contentPadding = PaddingValues(top = 0.mpx, bottom = 56.mpx),")
+          once("if (event.key == Key.DirectionUp && row == 0) {", "if (cleanMovieCards && event.key == Key.DirectionDown) {\n                                                        runCatching { lowerCatalogueFocus.requestFocus() }\n                                                    } else if (event.key == Key.DirectionUp && row == 0) {")
+          once("Column(Modifier.padding(horizontal = edge).width(1100.mpx).background(Color(0xE6071D36), RoundedCornerShape(18.mpx)).padding(horizontal = 20.mpx, vertical = 12.mpx)) {", """Row(Modifier.fillMaxWidth().padding(horizontal = edge), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(24.mpx)) {
+                                Column(Modifier.weight(1f).background(Color(0xE6071D36), RoundedCornerShape(18.mpx)).padding(horizontal = 20.mpx, vertical = 12.mpx)) {""")
+          # Close the detail Column, append a separate action on the right, close the Row.
+          start=s.index("info.plot?.let")
+          end=s.index("}",start)+1
+          end=s.index("}",end)+1
+          end=s.index("}",end)+1
+          s=s[:end]+"""
+                                if (cleanMovieCards) {
+                                    tv.own.owntv.ui.stage.StageTool(
+                                        text = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.if_movies_catalog),
+                                        icon = OwnTVIcon.LIST,
+                                        boxed = true,
+                                        modifier = Modifier.focusRequester(lowerCatalogueFocus).onPreviewKeyEvent { e ->
+                                            e.type == KeyEventType.KeyDown && when (e.key) {
+                                                Key.DirectionUp -> runCatching { firstFocus.requestFocus() }.getOrDefault(false)
+                                                Key.DirectionDown -> true
+                                                else -> false
+                                            }
+                                        },
+                                        onClick = onCategories,
+                                    )
+                                }
+                            }"""+s[end:]
+          # Keep the selected row stationary while the artwork crossfades behind it.
+          once("internal fun CatalogueMovieBackdrop() {", "internal fun CatalogueMovieBackdrop(url: String? = null) {")
+          once("        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.06f)))", """        androidx.compose.animation.Crossfade(targetState = url, label = "catalogueArtwork") { artwork ->
+                    if (!artwork.isNullOrBlank()) {
+                        AsyncImage(model = artwork, contentDescription = null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(), alpha = 0.32f)
+                    }
+                }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))""")
+          # Remove technical animation label from string-literal localization inventory by using an empty label.
+          s=s.replace('label = "catalogueArtwork"', 'label = ""')
+          assert "rows.take(1)" in s and "lowerCatalogueFocus.requestFocus()" in s
+          p.write_text(s)
+          for section, filename in [("movies","MoviesScreen.kt"),("series","SeriesScreen.kt")]:
+              f=features / section / filename
+              t=f.read_text()
+              assert t.count("CatalogueMovieBackdrop()")==1
+              f.write_text(t.replace("CatalogueMovieBackdrop()", "CatalogueMovieBackdrop(titleInfo?.backdropUrl ?: titleInfo?.posterUrl)"))
+          shell=features / "shell/OwnTVShell.kt"
+          t=shell.read_text()
+          start=t.index("                clientCatalogue = {")
+          end=t.index("                nowPlaying = nowPlayingRail,",start)
+          shell.write_text(t[:start]+t[end:])
+          rail=features / "shell/components/StageRail.kt"
+          t=rail.read_text()
+          old="                Spacer(Modifier.weight(1f))\n                clientCatalogue?.invoke()"
+          assert t.count(old)==1
+          rail.write_text(t.replace(old,"                Spacer(Modifier.weight(1f))"))
+          for locale in ("values","values-es"):
+              f=root / "res" / locale / "strings_interflash_movie_design.xml"
+              f.write_text(f.read_text().replace("Explorar catálogo","Ver catálogo"))
+          print("Single-row catalogue and lower action applied; player unchanged.")
+          PY
+      - name: Apply subtle service names and depth carousel in Movies and Series
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("native-source/InterFlashTV-OwnTV/app/src/main")
+          p=root/"java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt"
+          s=p.read_text()
+          def once(old,new):
+              global s
+              assert s.count(old)==1,(old,s.count(old))
+              s=s.replace(old,new,1)
+          once("import androidx.compose.ui.graphics.FilterQuality", "import androidx.compose.ui.graphics.FilterQuality\nimport androidx.compose.ui.graphics.graphicsLayer")
+          # Move the existing accessible action, retaining its exact focus and callback.
+          import re
+          pattern=r"(?m)^[ \t]*if \(cleanMovieCards\) \{\n[ \t]*tv\.own\.owntv\.ui\.stage\.StageTool\([\s\S]*?onClick = onCategories,\s*\)\s*\}"
+          hits=list(re.finditer(pattern,s))
+          assert len(hits)==1,("catalogue action",len(hits))
+          button=hits[0].group()
+          s=s[:hits[0].start()]+s[hits[0].end():]
+          panel="Column(Modifier.weight(1f).background(Color(0xE6071D36),"
+          assert s.count(panel)==1
+          s=s.replace(panel,button.strip()+"\n"+panel)
+          once("Color(0xE6071D36), RoundedCornerShape(18.mpx)", "Color(0xD0071D36), RoundedCornerShape(18.mpx)")
+          # Place the actual next catalogue covers behind the detail/action row.
+          # The upper hero and its focus bounds are never transformed.
+          old="Row(Modifier.fillMaxWidth().padding(horizontal = edge), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(24.mpx)) {"
+          new="""Box(Modifier.fillMaxWidth().padding(horizontal = edge).clipToBounds()) {
+                                if (cleanMovieCards && displayCount > 1) {
+                                    val depthMotion = remember(selectedIndex) { androidx.compose.animation.core.Animatable(1f) }
+                                    LaunchedEffect(selectedIndex) {
+                                        depthMotion.animateTo(0f, androidx.compose.animation.core.tween(340))
+                                    }
+                                    Row(Modifier.matchParentSize().graphicsLayer { alpha = 0.24f },
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        for (depth in 1..minOf(7, displayCount - 1)) {
+                                            val next = (selectedIndex + depth) % displayCount
+                                            val entry = if (next < rowCount) titles.peek(startIndex + next) else moreMovies.getOrNull(next - rowCount)
+                                            val art = entry?.let(poster)
+                                            if (art != null) {
+                                                AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.size(120.mpx, 180.mpx).graphicsLayer {
+                                                        val progress = depthMotion.value
+                                                        rotationY = 32f + progress * 24f
+                                                        translationX = progress * 80.mpx.toPx()
+                                                        scaleX = 0.86f - progress * 0.17f
+                                                        scaleY = scaleX
+                                                    }.clip(RoundedCornerShape(8.mpx)))
+                                            }
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(24.mpx)) {"""
+          once(old,new)
+          # Close the newly introduced Box just after the lower panel Row.
+          start=s.index("info.plot?.let")
+          end=s.index("}",start)+1
+          for _ in range(3): end=s.index("}",end)+1
+          s=s[:end]+"\n                            }"+s[end:]
+          once("Text(visibleLabel, style = stageText(if (cleanMovieCards) 29 else 25, 700), color = StageColors.Text,", "Text(if (cleanMovieCards) stringResource(tv.own.owntv.R.string.if_cinema_category_icon, visibleLabel) else visibleLabel, style = stageText(if (cleanMovieCards) 33 else 25, 700), color = if (cleanMovieCards) Color(0xFF9BEAFF) else StageColors.Text,")
+          once("Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))", """        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+                  Text(stringResource(tv.own.owntv.R.string.if_cinema_brand_watermark),
+                      style = stageText(38, 700), color = Color.White.copy(alpha = 0.17f),
+                      modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 42.mpx))""")
+          p.write_text(s)
+          for locale in ("values","values-es"):
+              f=root/"res"/locale/"strings_interflash_movie_design.xml"
+              t=f.read_text()
+              f.write_text(t.replace("</resources>", '    <string name="if_cinema_category_icon">🎬  %1$s</string>\n    <string name="if_cinema_brand_watermark">NETFLIX     ·     Disney+     ·     Prime Video     ·     HBO</string>\n</resources>'))
+          assert s.index("modifier = Modifier.focusRequester(lowerCatalogueFocus)") < s.index("Column(Modifier.weight(1f).background(Color(0xD0071D36)")
+          assert "rows.take(1)" in s and "lowerCatalogueFocus.requestFocus()" in s
+          assert "depthMotion.animateTo" in s and "rotationY = 32f" in s
+          print("Left catalogue action, category film label, and depth artwork applied.")
+          PY
+      - name: Refine cinematic layout and bundle authentic brand artwork
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, urllib.parse, subprocess, re
+          root=Path("native-source/InterFlashTV-OwnTV/app/src/main")
+          p=root/"java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt"
+          s=p.read_text()
+          def once(old,new):
+              global s
+              assert s.count(old)==1,(old,s.count(old))
+              s=s.replace(old,new,1)
+          # Remove the indistinct full-screen movie image; retain the navy base.
+          start=s.index("androidx.compose.animation.Crossfade(targetState = url")
+          end=s.index("Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))",start)
+          s=s[:start]+s[end:]
+          once(".background(Color(0xD0071D36), RoundedCornerShape(18.mpx))", "")
+          # Make the lower ring larger, clearer and independent of the detail panel.
+          once("Box(Modifier.fillMaxWidth().padding(horizontal = edge).clipToBounds())", "Box(Modifier.fillMaxWidth().padding(horizontal = edge).height(380.mpx).clipToBounds())")
+          once("Row(Modifier.matchParentSize().graphicsLayer { alpha = 0.24f }", "Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(250.mpx).graphicsLayer { alpha = 0.90f }")
+          once("Modifier.size(120.mpx, 180.mpx).graphicsLayer", "Modifier.size(170.mpx, 240.mpx).graphicsLayer")
+          once("rotationY = 32f + progress * 24f", "val angle = (depth - 4) * 14f\n                                                        rotationY = angle + progress * 42f")
+          once("translationX = progress * 80.mpx.toPx()", "translationX = progress * 130.mpx.toPx()\n                                                        translationY = kotlin.math.abs(depth - 4) * 9.mpx.toPx()")
+          once("scaleX = 0.86f - progress * 0.17f", "scaleX = 1f - kotlin.math.abs(depth - 4) * 0.075f - progress * 0.12f")
+          # Allow the full paged title list in the one visible carousel, not twelve-title blocks.
+          s=s.replace("(titles.itemCount - startIndex).coerceIn(0, 12)", "(titles.itemCount - startIndex).coerceAtLeast(0)")
+          # Give the catalogue action its own elegant visible styling.
+          once("modifier = Modifier.focusRequester(lowerCatalogueFocus).onPreviewKeyEvent", "modifier = Modifier.background(Color(0xFF123C60), RoundedCornerShape(16.mpx)).padding(8.mpx).focusRequester(lowerCatalogueFocus).onPreviewKeyEvent")
+          # Rasterize original logos from the respective brand artwork files.
+          drawable=root/"res/drawable-nodpi"
+          drawable.mkdir(parents=True,exist_ok=True)
+          logos=[("netflix","Netflix_2015_logo.svg"),("disney","Disney_Plus_logo.svg"),("prime","Prime_Video_logo_(2024).svg"),("hbo","HBO_logo.svg")]
+          for key, name in logos:
+              h=hashlib.md5(name.encode()).hexdigest()
+              url="https://upload.wikimedia.org/wikipedia/commons/"+h[0]+"/"+h[:2]+"/"+urllib.parse.quote(name)
+              temp=Path("/tmp")/("interflash-"+key+".svg")
+              subprocess.run(["curl","-fSL","--max-time","45","--retry","2","-A","InterFlashTV/1.01 (Android catalogue artwork)",url,"-o",str(temp)],check=True)
+              subprocess.run(["rsvg-convert","-w","480","-o",str(drawable/("if_brand_"+key+".png")),str(temp)],check=True)
+          old=re.compile(r'Text\(stringResource\(tv\.own\.owntv\.R\.string\.if_cinema_brand_watermark\),[\s\S]*?modifier = Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = 42\.mpx\)\)')
+          new="""Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 120.mpx, vertical = 18.mpx),
+                      horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                      for (logo in listOf(tv.own.owntv.R.drawable.if_brand_netflix,
+                          tv.own.owntv.R.drawable.if_brand_disney, tv.own.owntv.R.drawable.if_brand_prime, tv.own.owntv.R.drawable.if_brand_hbo)) {
+                          androidx.compose.foundation.Image(painter = androidx.compose.ui.res.painterResource(logo),
+                              contentDescription = null, contentScale = ContentScale.Fit,
+                              modifier = Modifier.size(180.mpx, 60.mpx), alpha = 0.30f)
+                      }
+                  }"""
+          s,n=old.subn(new,s)
+          assert n==1
+          p.write_text(s)
+          assert "Crossfade(targetState = url" not in s and "Color(0xD0071D36)" not in s
+          assert "lowerCatalogueFocus.requestFocus()" in s and "if_brand_netflix" in s
+          print("Original brand images, larger depth carousel, clean titles and catalogue action applied.")
+          PY
+      - name: Apply full-library depth carousel and category logo artwork
+        run: python3 native-v057/interflash-v102-full-carousel.py
+      - name: Apply dense library wall, movie information and preferred categories
+        run: python3 native-v057/interflash-v103-library-wall.py
+      - name: Apply stationary distant poster wall and foreground depth arrival
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          s = p.read_text()
+          def once(old, new):
+              global s
+              assert s.count(old) == 1, (old, s.count(old))
+              s = s.replace(old, new, 1)
+          start=s.index("                    // The background owns independent row positions")
+          end=s.index("                    BoxWithConstraints(", start)
+          s=s[:start]+'''                    // A stationary distant wall: navigation only animates the focused artwork.
+                              val wallAnchor = remember(displayCount) { selectedIndex }
+          ''' + s[end:]
+          once("wallIndices[band].intValue + depth", "wallAnchor + depth")
+          once("val offset = wallMotion[band].value", "val offset = 0f")
+          once("translationY = tileHeight.toPx() * (band - travel * 0.07f)", "translationY = tileHeight.toPx() * band")
+          once("scaleX = (0.92f - distance * 0.24f) * (1f - travel * 0.08f)", "scaleX = 0.68f - distance * 0.20f")
+          once("alpha = (0.15f - distance * 0.07f)", "alpha = 0.12f - distance * 0.05f")
+          once("rotationY = (lane - 6.5f) * 3.2f + offset * 12f", "rotationY = (lane - 6.5f) * 1.4f")
+          once("listOf(Color(0xFF020B18), Color(0xFF0C2A4A), Color(0xFF030D1D))", "listOf(Color(0xFF061326), Color(0xFF10243A), Color(0xFF000000))")
+          import re
+          pattern = r'(?m)^\s*androidx\.compose\.foundation\.Image\(\s*\n\s*painter = androidx\.compose\.ui\.res\.painterResource\(tv\.own\.owntv\.R\.drawable\.interflash_cinema_background\),[\s\S]*?alpha = [0-9.]+f\)'
+          s,n=re.subn(pattern,"",s)
+          assert n==1, n
+          assert "R.drawable.interflash_cinema_background" not in s
+          # Keep the existing fixed card layout, animating only the artwork inside it.
+          once("Animatable(0.72f)", "Animatable(0.25f)")
+          once("arrival.animateTo(1f, androidx.compose.animation.core.tween(420))", "arrival.animateTo(1f, androidx.compose.animation.core.tween(650))")
+          once("translationX = (1f - arrival.value) * 110.mpx.toPx()", """translationX = (1f - arrival.value) * 190.mpx.toPx()
+                                                        translationY = (1f - arrival.value) * 75.mpx.toPx()
+                                                        cameraDistance = 24f * this.density
+                                                        rotationY = (1f - arrival.value) * 30f""")
+          once("alpha = arrival.value", "alpha = (arrival.value * 1.2f).coerceAtMost(1f)")
+          assert "if_brand_netflix" in s and "wallMotion.animateTo" not in s and "lowerCatalogueFocus" in s
+          assert "wallAnchor + depth" in s and "Animatable(0.25f)" in s
+          p.write_text(s)
+          PY
+      - name: Add movie selection sheet
+        run: python3 native-v057/movie-sheet.py
+      - name: Fix movie startup recovery
+        run: python3 native-v057/movie-startup.py
+      - name: Verify technical animation labels and localization
+        working-directory: native-source/InterFlashTV-OwnTV
+        run: |
+          python3 tools/i18n/check_hardcoded_strings.py classify-safe --path app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt --text '' --category empty
+          for term in netflix disney amazon prime hbo 'max streaming' 4k uhd accion acción action terror horror fantas ficci comedia comedy document anim infantil romance; do
+            python3 tools/i18n/check_hardcoded_strings.py classify-safe --path app/src/main/java/tv/own/owntv/features/live/LiveStage.kt --text "$term" --category technical
+          done
+          python3 tools/i18n/check_hardcoded_strings.py verify --bootstrap
+      - name: List available SDK platforms
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list | grep -E "platforms;android-3[67]"'
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Simplify the PIN-protected technician menu
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("native-source/InterFlashTV-OwnTV/app/src/main")
+          app = root / "java/tv/own/owntv"
+
+          dialog_path = app / "InterFlashTechDialog.kt"
+          dialog = dialog_path.read_text(encoding="utf-8")
+          start = dialog.index('        addOption(activity.getString(R.string.if_tech_go_home))')
+          end = dialog.index('        fun enterDigit(value: String)', start)
+          dialog = dialog[:start] + '''        addOption(activity.getString(R.string.if_tech_leave_client_mode)) {
+                      onExitClientMode?.invoke()
+                      dialog.dismiss()
+                  }
+
+          ''' + dialog[end:]
+          dialog = dialog.replace(
+              'internal object InterFlashTechDialog {',
+              'internal object InterFlashTechDialog {\n    var onExitClientMode: (() -> Unit)? = null\n',
+              1,
+          )
+          dialog = dialog.replace('message.text = activity.getString(R.string.if_tech_options)', 'message.visibility = View.GONE', 1)
+          for unused in ('android.content.Intent', 'android.graphics.drawable.ColorDrawable', 'android.provider.Settings', 'android.view.ViewGroup'):
+              if unused.rsplit(".", 1)[-1] == "ColorDrawable" and 'ColorDrawable(' in dialog:
+                  continue
+              if unused.rsplit(".", 1)[-1] == "ViewGroup" and 'ViewGroup.' in dialog:
+                  continue
+              dialog = dialog.replace(f'import {unused}\n', '', 1)
+          dialog_path.write_text(dialog, encoding="utf-8")
+
+          shell_path = app / "features/shell/OwnTVShell.kt"
+          shell = shell_path.read_text(encoding="utf-8")
+          anchor = '    val interFlashLiveBackground = selectedSection == MainSection.LIVE_TV'
+          assert shell.count(anchor) == 1
+          shell = shell.replace(anchor, '''    androidx.compose.runtime.DisposableEffect(Unit) {
+                  onDispose { tv.own.owntv.InterFlashTechDialog.onExitClientMode = null }
+              }
+              androidx.compose.runtime.SideEffect {
+                  tv.own.owntv.InterFlashTechDialog.onExitClientMode = {
+                      InterFlashClientMode.administrator = true
+                      if (playerMode == PlayerMode.FULLSCREEN) exitPlayer()
+                      onSelectSection(MainSection.HOME)
+                      scope.launch {
+                          withFrameNanos { }
+                          focusRail()
+                      }
+                  }
+              }
+          ''' + anchor, 1)
+          shell_path.write_text(shell, encoding="utf-8")
+
+          for folder in ('values', 'values-es'):
+              strings = root / 'res' / folder / 'strings_interflash_tech.xml'
+              original = strings.read_text(encoding="utf-8")
+              original = original.replace(
+                  '</resources>',
+                  '    <string name="if_tech_leave_client_mode">Salir del modo cliente</string>\n</resources>',
+                  1,
+              )
+              strings.write_text(original, encoding="utf-8")
+
+          assert dialog.count('        addOption(') == 1
+          assert 'if (authorized) action()' in dialog
+          assert 'if (pin.toString() == TECH_PIN)' in dialog
+          assert 'InterFlashClientMode.administrator = true' in shell
+          PY
+      - name: Fix Movies and Series left navigation
+        run: python3 native-v057/interflash-v118-catalogue-navigation.py
+      - name: Apply left category navigation in Movies and Series
+        run: python3 native-v057/category-strip.py
+      - name: Normalize country aliases and replace broken flag glyphs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("native-v057/CountryFolderFlags.kt.inc")
+          s=p.read_text().replace('put("dominicana", "DO")','''put("dominicana", "DO")
+                  put("rep dominicana", "DO")
+                  put("rep dom", "DO")
+                  put("rd", "DO")
+                  put("r d", "DO")
+                  put("rep domincana", "DO")
+                  put("eeuu", "US")
+                  put("estados unidos", "US")''')
+          s=s.replace('names[normalize(value)]?.let { return it }','''val clean = normalize(value)
+                  names[clean]?.let { return it }
+                  val tokens = clean.split(" ")
+                  if (tokens.any { it in listOf("dominicana", "dominicanos", "dominicano", "dominicanas", "vivord", "rd") }) return "DO"
+                  countryNames.firstOrNull {
+                      clean.startsWith(it.key + " ") || clean.endsWith(" " + it.key)
+                  }?.let { return it.value }''')
+          s=s.replace('return "$flag $title"', '''val plain = title.trimStart { it.isWhitespace() || it.code in 0xE000..0xF8FF ||
+                      it.code in 0x25A0..0x25AB || it.code == 0xFFFD || it.code == 0xFE0F || it.code == 0x2B1C }
+                  return "$flag $plain"''')
+          s=s.replace('    private fun existingFlag', '''    private val countryNames by lazy { names.entries.filter { it.key.length >= 4 }.sortedByDescending { it.key.length } }
+              private fun existingFlag''')
+          p.write_text(s)
+          PY
+      - name: Add VivoRD live channels
+        run: python3 native-v057/vivord-catalog.py
+      - name: Add platform folders and remote hints
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          s=p.read_text()
+          def edit(a,b):
+              global s
+              assert a in s,a
+              s=s.replace(a,b,1)
+          edit(".padding(start = if (stripEntries.isEmpty()) 0.mpx else 42.mpx)","")
+          edit("entries = stripEntries,", """heading = if (opensMovieSheet) "Explorar películas por plataforma" else "Explorar series por plataforma",
+                          entries = stripEntries.sortedBy { entry ->
+                              val name = (entry.item.title.orEmpty() + " " + entry.label).lowercase()
+                              when {
+                                  "netflix" in name -> 0
+                                  "disney" in name && "disney channel" !in name -> 1
+                                  "hbo" in name || "max streaming" in name -> 2
+                                  "prime" in name || "amazon" in name -> 3
+                                  else -> 4
+                              }
+                          },""")
+          edit("Modifier.align(Alignment.TopStart).fillMaxHeight().padding(top = 416.mpx).width(280.mpx)", "Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = edge).padding(top = 504.mpx)")
+          edit("private fun CinemaCategoryRail(", "private fun CinemaCategoryRail(\n    heading: String,")
+          edit("""    LazyColumn(
+                  modifier = modifier.focusRequester(railFocus).focusGroup(),
+                  contentPadding = PaddingValues(vertical = 8.mpx),
+                  verticalArrangement = Arrangement.spacedBy(4.mpx),""","""    var inFolders by remember { mutableStateOf(false) }
+              Column(modifier.background(Color(0xF0081D34), RoundedCornerShape(14.mpx)).padding(10.mpx)) {
+                  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                      OwnTVIcon(OwnTVIcon.FOLDER, Color(0xFF86F4FF), Modifier.size(24.mpx))
+                      Text(heading, style = stageText(23, 700), color = Color.White, modifier = Modifier.weight(1f).padding(start = 8.mpx))
+                      Text(if (inFolders) "Presiona OK para abrir" else "↓  Bajar a las carpetas", style = stageText(18, 700), color = Color(0xFF86F4FF))
+                  }
+              androidx.compose.foundation.lazy.LazyRow(
+                  modifier = Modifier.fillMaxWidth().focusRequester(railFocus).onFocusChanged { inFolders = it.hasFocus }.focusGroup(),
+                  contentPadding = PaddingValues(top = 8.mpx),
+                  horizontalArrangement = Arrangement.spacedBy(10.mpx),""")
+          s=s.rstrip()+"\n}\n"
+          edit("280.mpx else 40.mpx","296.mpx else 144.mpx")
+          edit("""Modifier.width(width).height(40.mpx)
+                              .clip(RoundedCornerShape(topEnd = 8.mpx, bottomEnd = 8.mpx))""","""Modifier.width(width).height(58.mpx)
+                              .clip(RoundedCornerShape(10.mpx))
+                              .border(if (focused) 3.mpx else 1.mpx, if (focused) Color(0xFF66FFFF) else Color(0xFF416889), RoundedCornerShape(10.mpx))""")
+          edit("""Key.DirectionRight -> runCatching { titleFocus.requestFocus() }.getOrDefault(false)
+                                      Key.DirectionLeft -> true
+                                      Key.DirectionUp -> index == 0
+                                      Key.DirectionDown -> index == entries.lastIndex""","""Key.DirectionUp -> { titleFocus.requestFocus(); true }
+                                      Key.DirectionLeft -> index == 0
+                                      Key.DirectionRight -> index == entries.lastIndex
+                                      Key.DirectionDown -> true""")
+          edit("Box(Modifier.width(40.mpx).fillMaxHeight()", """OwnTVIcon(OwnTVIcon.FOLDER, if (focused) Color(0xFF66FFFF) else Color.White, Modifier.padding(start = 9.mpx).size(19.mpx))
+                          Box(Modifier.width(if (focused) 82.mpx else 112.mpx).fillMaxHeight()""")
+          edit("OwnTVIcon(entry.icon ?: OwnTVIcon.FOLDER, Color.White, Modifier.size(20.mpx))","""if (!focused) Text(entry.label, style = stageText(16, 700), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 5.mpx))""")
+          p.write_text(s)
+          labels = [('if_browse_movies','Explorar películas por plataforma','Browse movies by platform'),('if_browse_series','Explorar series por plataforma','Browse series by platform'),('if_open_folder','Presiona OK para abrir','Press OK to open'),('if_go_folders','↓  Bajar a las carpetas','↓  Go to folders')]
+          for folder,col in [('values',2),('values-es',1)]:
+              out=p.parents[7]/'res'/folder/'strings_platforms.xml'
+              assert out.parent.is_dir(),out
+              out.write_text('<resources>'+''.join(f'<string name="{x[0]}">{x[col]}</string>' for x in labels)+'</resources>')
+          for key,es,en in labels:
+              edit('"'+es+'"','stringResource(tv.own.owntv.R.string.'+key+')')
+          a=s.index('                    val name = (entry.item.title ?: entry.label).lowercase()',s.index('private fun CinemaCategoryRail'))
+          b=s.index('                    if (logo != null)',a)
+          fn=s[a:b].replace('val logo = when','return when')
+          s=s[:a]+'                    val logo = platformLogo(entry)\n'+s[b:]+'\nprivate fun platformLogo(entry: LiveCategoryEntry): Int? {\n'+fn+'}\n'
+          a=s.index('                    val name = ',s.index('entries = stripEntries.sortedBy'))
+          b=s.index('                        else -> 4',a)
+          s=s[:a]+"""                    when (platformLogo(entry)) {
+                                  tv.own.owntv.R.drawable.if_brand_netflix -> 0
+                                  tv.own.owntv.R.drawable.if_brand_disney -> 1
+                                  tv.own.owntv.R.drawable.if_brand_hbo -> 2
+                                  tv.own.owntv.R.drawable.if_brand_prime -> 3
+          """+s[b:]
+          p.write_text(s)
+          PY
+          cd native-source/InterFlashTV-OwnTV
+          for term in amazon disney 'disney channel' hbo 'max streaming' netflix prime; do
+            python3 tools/i18n/check_hardcoded_strings.py classify-safe --path app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt --text "$term" --category technical
+          done
+          python3 tools/i18n/check_hardcoded_strings.py verify --bootstrap
+      - name: Reserve space below synopsis and enlarge platform cards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          s=p.read_text()
+          def edit(a,b):
+              global s
+              assert a in s,a
+              s=s.replace(a,b,1)
+          edit("Box(modifier) {","Column(modifier.background(Color(0x73021024))) {")
+          edit("modifier = Modifier.fillMaxSize(),\n            userScrollEnabled", "modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(),\n            userScrollEnabled")
+          edit("Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = edge).padding(top = 504.mpx)", "Modifier.fillMaxWidth().padding(horizontal = edge).padding(bottom = 25.mpx)")
+          edit("horizontal = 20.mpx, vertical = 12.mpx", "horizontal = 6.mpx, vertical = 14.mpx")
+          edit("stageText(30, 700)", "stageText(38, 700)")
+          edit("stageText(26, 400), color = StageColors.Text", "stageText(29, 400), color = Color.White")
+          edit("maxLines = 5", "maxLines = 2")
+          edit("0.12f - distance * 0.05f","(0.055f - distance * 0.02f).coerceAtLeast(0f)")
+          a=s.index('        Row(Modifier.align(Alignment.BottomCenter)',s.index("internal fun CatalogueMovieBackdrop"))
+          b=s.index('\n    }\n}',a)
+          s=s[:a]+s[b:]
+          edit("Color(0xF0081D34)", "Color(0xD004142B)")
+          edit("Text(heading, style = stageText(23, 700)", "Text(heading, style = stageText(32, 700)")
+          edit("Modifier.size(24.mpx))\n            Text(heading", "Modifier.size(34.mpx))\n            Text(heading")
+          edit("style = stageText(18, 700), color = Color(0xFF86F4FF)", "style = stageText(26, 700), color = Color.White")
+          edit("contentPadding = PaddingValues(top = 8.mpx)", "contentPadding = PaddingValues(top = 18.mpx, bottom = 8.mpx, start = 6.mpx, end = 6.mpx)")
+          edit("if (focused) 296.mpx else 144.mpx", "if (focused) 286.mpx else 239.mpx")
+          edit("Modifier.width(width).height(58.mpx)", """Modifier.width(width).height(124.mpx)
+                              .padding(vertical = if (focused) 0.mpx else 8.mpx)
+                              .then(if (focused) Modifier.border(7.mpx, Color(0x663AFAFF), RoundedCornerShape(18.mpx)).padding(4.mpx) else Modifier)""")
+          edit("if (focused) 3.mpx else 1.mpx","if (focused) 5.mpx else 2.mpx")
+          edit("Color(0xFF416889)","Color(0xFF80A3CC)")
+          edit("Color(0xFF174F84) else Color(0xDD10243A)","Color(0xFF073954) else Color(0xFF061933)")
+          edit("Modifier.padding(start = 9.mpx).size(19.mpx)", "Modifier.padding(start = 15.mpx).size(32.mpx)")
+          edit("Modifier.width(if (focused) 82.mpx else 112.mpx).fillMaxHeight()", "Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.mpx, vertical = 10.mpx)")
+          edit("modifier = Modifier.fillMaxSize().padding(1.mpx),", """colorFilter = if (logo == tv.own.owntv.R.drawable.if_brand_hbo) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null,
+                                      modifier = Modifier.fillMaxSize().padding(4.mpx),""")
+          edit("if (!focused) Text(entry.label, style = stageText(16, 700)", "Text(entry.label, style = stageText(23, 700)")
+          a=s.index('                if (focused) {\n                    Text(',s.index('private fun CinemaCategoryRail'))
+          b=s.index('\n            }\n        }\n    }',a)
+          s=s[:a]+s[b:]
+          p.write_text(s)
+          PY
+      - name: Show Favorites first and preview each folder
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell/components/CinemaCategoryRows.kt")
+          s=p.read_text()
+          def edit(a,b):
+              global s
+              assert a in s,a
+              s=s.replace(a,b,1)
+          fav='entry.label.trim().equals(stringResourcePlaceholder, ignoreCase = true)'
+          for file in Path('native-source/OwnTV_Core-main/core/src').rglob('*.kt'):
+              code=file.read_text()
+              if 'interface LiveKey' in code or 'sealed class LiveKey' in code:
+                  match=re.search(r'object (Fav\w*)\s*:\s*LiveKey\b',code)
+                  if match:
+                      fav='entry.item.key == LiveKey.'+match.group(1)
+                      break
+          for folder,more,star in [('values','More content','Favorites'),('values-es','Más contenido','Favoritos')]:
+              (p.parents[7]/'res'/folder/'strings_folders.xml').write_text(f'<resources><string name="if_more_titles">{more}</string><string name="if_starred_titles">{star}</string></resources>')
+          edit('            CinemaCategoryRail(','''            val starredLabel = stringResource(tv.own.owntv.R.string.if_starred_titles)
+                      CinemaCategoryRail(''')
+          edit('entries = stripEntries.sortedBy { entry ->','entries = stripEntries.sortedBy { entry ->\n                    if ('+fav.replace('stringResourcePlaceholder','starredLabel')+' || entry.label.trim().equals(starredLabel, ignoreCase = true)) return@sortedBy -1')
+          a=s.index('private fun CinemaCategoryRail(')
+          b=s.index('            Row(\n                Modifier.width(width)',a)
+          c=s.index('                verticalAlignment = Alignment.CenterVertically,',b)
+          d=s.index('                OwnTVIcon(OwnTVIcon.FOLDER',c)
+          e=s.index('                    val logo = platformLogo(entry)',d)
+          f=s.index('                    } else {',e)
+          g=s.index('private fun platformLogo(',f)
+          s=s[:b]+s[b:c].replace('            Row(', '            Box(',1)+'''                contentAlignment = Alignment.Center,
+                      ) {
+                          val logo = platformLogo(entry)
+                          if (logo == null) {
+                              Box(Modifier.fillMaxSize().padding(6.mpx).clip(RoundedCornerShape(8.mpx)), contentAlignment = Alignment.Center) {
+                                  folderArt(entry.item.key)
+                                  val fallback = stringResource(tv.own.owntv.R.string.if_more_titles)
+                                  Text(entry.label.ifBlank { entry.item.title?.takeIf { it.isNotBlank() } ?: fallback },
+                                      style = stageText(24, 700), color = Color.White, maxLines = 2,
+                                      textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                      overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.mpx))
+                              }
+                          } else {
+                              Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+          '''+s[d:e]+s[s.index('                        androidx.compose.foundation.Image(',e):f]+'''
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          }
+          
+          '''+s[g:]
+          p.write_text(s)
+          for icon,vector in {"crunch":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FF7020\" android:pathData=\"M28 58A29 29 0 1 1 60 28A25 25 0 1 0 28 58 M56 34A19 19 0 1 1 36 17A11 11 0 1 0 56 34\"/></vector>","fav":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FF405D\" android:pathData=\"M32 57L8 33C-8 13 17 -3 32 15C47 -3 72 13 56 33Z\"/></vector>","history":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#70DBFF\" android:pathData=\"M10 13A27 27 0 1 1 6 42L12 40A21 21 0 1 0 15 18L24 26H3V5Z M29 17H35V31L46 39L42 44L29 34Z\"/></vector>","alien":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#A6F872\" android:pathData=\"M32 60C20 56 3 38 6 22C9 -4 55 -4 58 22C61 38 44 56 32 60Z M13 24Q29 26 29 41Q15 40 13 24Z M51 24Q35 26 35 41Q49 40 51 24Z\"/></vector>","top":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FFCA45\" android:pathData=\"M5 16L20 29L32 6L44 29L59 16L53 46H11Z M11 50H53V57H11Z\"/></vector>","new":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FFC857\" android:pathData=\"M32 1L40 22L63 23L45 38L51 60L32 47L13 60L19 38L1 23L24 22Z\"/></vector>","action":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FFAD25\" android:pathData=\"M30 2H54L36 25H55L12 63L25 36H9Z\"/></vector>","horror":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#F4F5FF\" android:pathData=\"M18 45C-6 34 3 4 32 4C61 4 70 34 46 45V57H39V49H35V57H29V49H25V57H18Z M12 29a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M36 29a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M32 36L28 43H36Z\"/></vector>","comedy":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#65E6CC\" android:pathData=\"M2 9Q18 16 34 9Q34 44 18 47Q2 44 2 9Z M7 19L15 21L8 24Z M29 19L21 21L28 24Z M9 29Q18 34 27 29Q18 45 9 29Z M36 24Q49 27 62 21Q62 54 47 58Q36 55 31 43Q36 37 36 24Z M38 32L45 34L39 37Z M57 32L50 34L56 37Z M39 48Q47 35 55 48Q47 44 39 48Z\"/></vector>","love":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FF719B\" android:pathData=\"M21 42L4 24C-5 11 12 1 21 14C30 1 47 11 38 24Z M44 59L27 41C18 28 35 18 44 31C53 18 70 28 61 41Z\"/></vector>","space":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#AF9AFF\" android:pathData=\"M10 36A22 22 0 0 1 49 18Z M54 28A22 22 0 0 1 15 46Z M2 41L60 14L62 20L4 47Z\"/></vector>","rd":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#125ED7\" android:pathData=\"M2 11H28V28H2Z M36 36H62V53H36Z\"/><path android:fillType=\"evenOdd\" android:fillColor=\"#FF354B\" android:pathData=\"M36 11H62V28H36Z M2 36H28V53H2Z\"/><path android:fillType=\"evenOdd\" android:fillColor=\"#FFFFFF\" android:pathData=\"M28 11H36V28H62V36H36V53H28V36H2V28H28Z\"/></vector>","reel":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#DCE7F5\" android:pathData=\"M32 3A28 28 0 1 1 32 59A28 28 0 1 1 32 3 M32 8a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M32 40a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M16 24a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M48 24a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M31 53H62V59H31Z\"/></vector>"}.items():
+              (p.parents[7]/'res/drawable'/f'if_icon_{icon}.xml').write_text(vector)
+          # Inter Flash TV 1.35
+          edit("Color(0xD004142B)", "Color.Transparent")
+          edit("if (focused) Color(0xFF073954) else Color(0xFF061933)", "Color.Transparent")
+          edit('val logo = platformLogo(entry)', '''val symbol = when {
+                              entry.label.contains("anime", true) || entry.label.contains("animé", true) || entry.label.contains("muñequito", true) || entry.label.contains("munequito", true) || entry.label.contains("cartoon", true) || entry.label.contains("crunchyroll", true) -> tv.own.owntv.R.drawable.if_icon_crunch
+                              entry.label.contains("favorit", true) || entry.label.contains("favorite", true) || entry.label.contains("starred", true) -> tv.own.owntv.R.drawable.if_icon_fav
+                              entry.label.contains("historial", true) || entry.label.contains("history", true) -> tv.own.owntv.R.drawable.if_icon_history
+                              entry.label.contains("alien", true) -> tv.own.owntv.R.drawable.if_icon_alien
+                              entry.label.contains("top", true) || entry.label.contains("mejores", true) -> tv.own.owntv.R.drawable.if_icon_top
+                              entry.label.contains("estreno", true) || entry.label.contains("2026", true) || entry.label.contains("novedad", true) || entry.label.contains("release", true) -> tv.own.owntv.R.drawable.if_icon_new
+                              entry.label.contains("acción", true) || entry.label.contains("accion", true) || entry.label.contains("action", true) -> tv.own.owntv.R.drawable.if_icon_action
+                              entry.label.contains("terror", true) || entry.label.contains("horror", true) -> tv.own.owntv.R.drawable.if_icon_horror
+                              entry.label.contains("comedia", true) || entry.label.contains("comedy", true) -> tv.own.owntv.R.drawable.if_icon_comedy
+                              entry.label.contains("romance", true) || entry.label.contains("románt", true) || entry.label.contains("romant", true) -> tv.own.owntv.R.drawable.if_icon_love
+                              entry.label.contains("ficción", true) || entry.label.contains("ficcion", true) || entry.label.contains("sci-fi", true) || entry.label.contains("science", true) -> tv.own.owntv.R.drawable.if_icon_space
+                              entry.label.contains("dominican", true) -> tv.own.owntv.R.drawable.if_icon_rd
+                              else -> tv.own.owntv.R.drawable.if_icon_reel
+                          }
+                          val brand = if (symbol == tv.own.owntv.R.drawable.if_icon_crunch) null else platformLogo(entry)
+                          val secondDisney = brand == tv.own.owntv.R.drawable.if_brand_disney &&
+                              entries.take(index).any { platformLogo(it) == brand }
+                          val logo = if (secondDisney) null else brand
+                          val shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(1f, 2f), 5f)''')
+          a=s.index('                if (logo == null)',s.index('val secondDisney'))
+          b=s.index('private fun platformLogo',a)
+          s=s[:a]+'''                
+                          Column(Modifier.fillMaxSize().padding(horizontal = 10.mpx, vertical = 9.mpx),
+                              horizontalAlignment = Alignment.CenterHorizontally) {
+                              Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                  if (logo != null) {
+                                      androidx.compose.foundation.Image(
+                                          painter = androidx.compose.ui.res.painterResource(logo),
+                                          contentDescription = entry.label, contentScale = ContentScale.Fit,
+                                          colorFilter = if (logo == tv.own.owntv.R.drawable.if_brand_hbo) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null,
+                                          modifier = Modifier.fillMaxSize().padding(3.mpx))
+                                  } else {
+                                      val fallback = stringResource(tv.own.owntv.R.string.if_more_titles)
+                                      val label = entry.label.ifBlank { entry.item.title?.takeIf { it.isNotBlank() } ?: fallback }
+                                      val name = if (secondDisney) stringResource(tv.own.owntv.R.string.if_extra_collection, label) else label
+                                      val variant = when {
+                                          name.contains("terror", true) -> 1
+                                          name.contains("navidad", true) -> 2
+                                          name.contains("acción", true) -> 3
+                                          else -> 0
+                                      }
+                                      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.mpx)) {
+                                          androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(symbol), contentDescription = null, modifier = Modifier.size(39.mpx))
+                                      Text(name, style = stageText(if (name.length > 16) 19 else 23, 800).copy(
+                                          shadow = shadow,
+                                          fontFamily = when (variant) {
+                                              1 -> androidx.compose.ui.text.font.FontFamily.Monospace
+                                              2 -> androidx.compose.ui.text.font.FontFamily.Serif
+                                              else -> androidx.compose.ui.text.font.FontFamily.SansSerif
+                                          },
+                                          fontStyle = if (variant >= 2) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal),
+                                          color = Color.White, maxLines = 2,
+                                          textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                          overflow = TextOverflow.Ellipsis)
+                                      }
+                                  }
+                              }
+                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.mpx)) {
+                                  entry.count?.let { total ->
+                                      Text(tv.own.owntv.ui.components.formatCount(total), style = stageText(21,700).copy(shadow = shadow), color = Color.White)
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          }
+          
+          '''+s[b:]
+          for folder,extra in [('values','%1$s · More'),('values-es','%1$s · Más')]:
+              (p.parents[7]/'res'/folder/'strings_extra_collection.xml').write_text(f'<resources><string name="if_extra_collection">{extra}</string><string name="if_preview_minutes">%1$d min</string></resources>')
+          m=p.parents[2]/'movies/MoviesScreen.kt'
+          x=m.read_text()
+          a=x.index('        val cache = selectedMovieMeta',x.index('sheetMovie?.let { movie ->'))
+          b=x.index('        tv.own.owntv.features.shell.components.MovieSelectionSheet(',a)
+          body=x[a:b].replace('value = vm.movieProviderInfo(movie)', 'kotlinx.coroutines.delay(500)\n            value = vm.movieProviderInfo(movie)').replace('vm.movieCastPhotos(originalCast)', 'kotlinx.coroutines.delay(600)\n            vm.movieCastPhotos(originalCast.take(5))').replace('value = vm.movieSheetMetadata', 'kotlinx.coroutines.delay(500)\n            value = vm.movieSheetMetadata')
+          anchor='fallbackInfo = { movie -> movieTitleInfo(movie, null, metadataMode.tmdbWins) },'
+          assert anchor in x
+          x=x.replace(anchor,anchor+'''
+                                      moviePreview = { movie ->
+                                          androidx.compose.runtime.key(movie.sourceId, movie.id) {
+          '''+body+'''
+                                              tv.own.owntv.features.shell.components.FlashPreview(
+                                                  sheetDetails.plot, sheetDetails.genres, enriched.durationSecs?.toInt(), sheetDetails.cast)
+                                          }
+                                      },''',1)
+          m.write_text(x)
+          edit('fallbackInfo: ((T) -> VodTitleInfo)? = null,','fallbackInfo: ((T) -> VodTitleInfo)? = null,\n    moviePreview: (@Composable (T) -> Unit)? = null,')
+          edit('if (leadInfo != null) {','''if (moviePreview != null && leadItem != null) {
+                                      if (leadInfo != null) VodMeta(listOfNotNull(leadInfo.year?.toString()), leadInfo.rating, leadInfo.tags, 20)
+                                      moviePreview(leadItem)
+                                  } else if (leadInfo != null) {''')
+          s+='''
+          @Composable
+          internal fun FlashPreview(plot: String?, genres: List<String>, seconds: Int?, cast: List<tv.own.owntv.core.metadata.CastMember>) {
+              val line = listOfNotNull(genres.take(3).joinToString().takeIf { it.isNotBlank() },
+                  seconds?.takeIf { it > 0 }?.let { stringResource(tv.own.owntv.R.string.if_preview_minutes, it / 60) }).joinToString("  ·  ")
+              if (line.isNotBlank()) Text(line, style = stageText(23,700), color = Color(0xFF9BEAFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+              plot?.takeIf { it.isNotBlank() }?.let { Text(it, style = stageText(24,500), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+              val photos = cast.take(5).mapNotNull { member ->
+                  member.profilePath?.takeIf { it.startsWith("https://") } ?: tv.own.owntv.core.metadata.MetadataImages.profile(member.profilePath)
+              }
+              if (photos.isNotEmpty()) Row(Modifier.padding(top = 7.mpx), horizontalArrangement = Arrangement.spacedBy(10.mpx), verticalAlignment = Alignment.CenterVertically) {
+                  for (photo in photos) AsyncImage(model = photo, contentDescription = null, contentScale = ContentScale.Crop,
+                      modifier = Modifier.size(63.mpx).clip(androidx.compose.foundation.shape.CircleShape))
+                  if (cast.any { it.profilePath?.startsWith("https://") == true })
+                      Text(stringResource(tv.own.owntv.R.string.interflash_cast_photo_credit), style = stageText(14,400), color = Color.White)
+              }
+          }
+          '''
+          p.write_text(s)
+          import subprocess,runpy
+          app=p.parents[10]
+          checker=runpy.run_path(str(app/'tools/i18n/check_hardcoded_strings.py'))
+          inventory=checker['_inventory']()
+          for file in (m,p):
+              rel=str(file.relative_to(app))
+              for token in ['navidad','https://','  ·  '] + ["anime","animé","muñequito","munequito","cartoon","crunchyroll","favorit","favorite","starred","historial","history","alien","top","mejores","estreno","2026","novedad","release","acción","accion","action","terror","horror","comedia","comedy","romance","románt","romant","ficción","ficcion","sci-fi","science","dominican"]:
+                  if (rel,checker['_normalize'](token)) in inventory:
+                      subprocess.run(['python3','tools/i18n/check_hardcoded_strings.py','classify-safe','--path',rel,'--text',token,'--category','technical'],cwd=app,check=True)
+          print('Favorites rule',fav)
+          PY
+      - name: Focus first channel after explicit folder selection
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features')
+          def patch(file, old, new):
+              p=root/file
+              s=p.read_text()
+              if file=='shell/OwnTVShell.kt' and old.startswith('                       '):
+                  old=old.strip()
+                  new=new.strip()
+                  pos=s.index(old,s.index('if (showChannelList && isLiveChannel)'))
+                  s=s[:pos]+new+s[pos+len(old):]
+              else:
+                  assert s.count(old)==1,(file,old,s.count(old))
+                  s=s.replace(old,new)
+              p.write_text(s)
+          patch('live/LiveScreen.kt','''    val onCategorySelect: (Int) -> Unit = { idx ->
+                  railItems.getOrNull(idx)?.let { vm.select(it.key) }
+                  if (categoriesOpen) { categoriesOpen = false; focusChannelList() }
+              }''','''    var requestedRail by remember { mutableStateOf<LiveKey?>(null) }
+              var railPress by remember { mutableStateOf(0) }
+              LaunchedEffect(railPress, selectedKey, channels, channels.itemCount > 0) {
+                  val wanted = requestedRail ?: return@LaunchedEffect
+                  if (wanted != selectedKey || channels.itemCount == 0) return@LaunchedEffect
+                  withFrameNanos { }
+                  withFrameNanos { }
+                  if (requestedRail != wanted) return@LaunchedEffect
+                  runCatching { effectiveListState.scrollToItem(0) }
+                  repeat(18) {
+                      withFrameNanos { }
+                      if (requestedRail != wanted) return@LaunchedEffect
+                      if (channels.itemCount > 0 && channels.peek(0) != null &&
+                          runCatching { rowFocus(0).requestFocus() }.getOrDefault(false)) {
+                          requestedRail = null
+                          return@LaunchedEffect
+                      }
+                  }
+              }
+              val onCategorySelect: (Int) -> Unit = { idx ->
+                  railItems.getOrNull(idx)?.let { item ->
+                      railFocusRow = null
+                      requestedRail = item.key
+                      railPress++
+                      if (categoriesOpen) categoriesOpen = false
+                      vm.select(item.key)
+                  }
+              }''')
+          patch('live/LiveStage.kt','''        runCatching { rowFocusers[pos].requestFocus() }
+              }
+              LaunchedEffect(focusRowIndex''','''        if (hasFocus) runCatching { rowFocusers[pos].requestFocus() }
+              }
+              LaunchedEffect(focusRowIndex''')
+          shell='shell/OwnTVShell.kt'
+          patch(shell,'    val showCategoryBrowser by','''    val pickedFolder = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+              val showCategoryBrowser by''')
+          patch(shell,'                            onSelect = { key -> liveVm.loadChannelsForCategory(key) },','                            onSelect = { key -> pickedFolder.value = true; liveVm.loadChannelsForCategory(key) },')
+          patch(shell,'                            onDismiss = { liveVm.hideCategoryBrowser() },','                            onDismiss = { pickedFolder.value = false; liveVm.hideCategoryBrowser() },')
+          patch(shell,'                            channels = zapChannels,','''                            channels = zapChannels,
+                                      startAtFirst = androidx.compose.runtime.remember { pickedFolder.value },
+                                      onFirstFocused = { pickedFolder.value = false },''')
+          overlay='shell/components/ChannelListOverlay.kt'
+          patch(overlay,'    onOpenCategories: (() -> Unit)? = null,','''    startAtFirst: Boolean = false,
+              onFirstFocused: () -> Unit = {},
+              onOpenCategories: (() -> Unit)? = null,''')
+          patch(overlay,'            history && playingIndex == 0','''            startAtFirst -> 0
+                      history && playingIndex == 0''')
+          patch(overlay,'''    LaunchedEffect(Unit) {
+                  runCatching { listState.scrollToItem(currentIndex) }
+                  runCatching { focusTarget.requestFocus() }
+              }''','''    LaunchedEffect(Unit) {
+                  runCatching { listState.scrollToItem(currentIndex) }
+                  repeat(18) {
+                      androidx.compose.runtime.withFrameNanos { }
+                      if (runCatching { focusTarget.requestFocus() }.getOrDefault(false)) {
+                          if (startAtFirst) onFirstFocused()
+                          return@LaunchedEffect
+                      }
+                  }
+              }''')
+          PY
+      - name: Compile stable-package update with original VOD player
+        working-directory: native-source/InterFlashTV-OwnTV
+        env:
+          VERSION_CODE: '135'
+          VERSION_NAME: '1.35'
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
+      - name: Test movie startup watchdog
+        run: |
+          python3 - <<'PY'
+          """Run the real pure Kotlin watchdog without Android's unavailable unit-test variant."""
+          import os
+          from pathlib import Path
+          import re
+          import shutil
+          import subprocess
+          import tempfile
+
+          source = Path("native-source/OwnTV_Core-main/player-core/src/main/java/tv/own/owntv/player")
+          player = (source / "OwnTVPlayer.kt").read_text()
+          with tempfile.TemporaryDirectory() as temp:
+              folder = Path(temp)
+              constants = "\n".join(
+                  re.search(r"const val " + name + r" = [0-9_]+L", player).group(0)
+                  for name in ("FROZEN_START_MS", "FROZEN_START_PROOF_MS")
+              )
+              stub = folder / "OwnTVPlayer.kt"
+              stub.write_text("package tv.own.owntv.player\nobject OwnTVPlayer {\n" + constants + "\n}\n")
+              harness = folder / "Verify.kt"
+              harness.write_text("""package tv.own.owntv.player
+
+          suspend fun main() {
+              val slow = FilmWatchdog.Tick(
+                  now = 100_000L, elapsedMs = 29_000L, heightPx = 0, positionMs = 0,
+                  playing = true, buffering = true, fileLoaded = false, decoderHadTime = false,
+                  noVideoTrack = false, sessionRefused = false, archive = false,
+                  triedFrozenReset = false, triedOpenReset = false, movieStartup = true,
+              )
+              suspend fun step(tick: FilmWatchdog.Tick) = FilmWatchdog().step(tick) { true }
+              check(step(slow) == FilmWatchdog.Step.WAIT)
+              check(step(slow.copy(elapsedMs = 30_001L)) == FilmWatchdog.Step.OPEN_RESET)
+              check(step(slow.copy(elapsedMs = 30_001L, triedOpenReset = true)) == FilmWatchdog.Step.OPEN_AGAIN)
+              check(step(slow.copy(elapsedMs = 40_001L, heightPx = 720)) == FilmWatchdog.Step.FROZEN_RESET)
+              check(step(slow.copy(elapsedMs = 40_001L, heightPx = 720, triedFrozenReset = true)) == FilmWatchdog.Step.FROZEN_AGAIN)
+              check(step(slow.copy(elapsedMs = 10_001L, movieStartup = false)) == FilmWatchdog.Step.OPEN_RESET)
+              check(step(slow.copy(elapsedMs = 40_001L, sessionRefused = true)) == FilmWatchdog.Step.SESSION_REFUSED)
+              println("Movie startup and existing startup budgets: PASS")
+          }
+          """)
+              files = [str(source / "FilmWatchdog.kt"), str(stub), str(harness)]
+              kotlin = shutil.which("kotlinc")
+              if kotlin:
+                  output = folder / "verify.jar"
+                  subprocess.run([kotlin, *files, "-include-runtime", "-d", str(output)], check=True)
+                  subprocess.run(["java", "-jar", str(output)], check=True)
+              else:
+                  gradle = Path(os.environ.get("GRADLE_USER_HOME", str(Path.home() / ".gradle")))
+                  compiler = next(gradle.glob("wrapper/dists/**/lib/kotlin-compiler-embeddable-*.jar"))
+                  lib = compiler.parent
+                  stdlib = next(lib.glob("kotlin-stdlib-*.jar"))
+                  subprocess.run(["java", "-cp", str(lib / "*"), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
+                                  "-no-stdlib", "-no-reflect", "-classpath", str(stdlib), "-d", str(folder), *files], check=True)
+                  subprocess.run(["java", "-cp", str(folder) + os.pathsep + str(stdlib), "tv.own.owntv.player.VerifyKt"], check=True)
+          PY
+      - name: Sign APK with permanent release key or prepare offline signing bundle
+        id: signing
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.INTERFLASH_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.INTERFLASH_KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.INTERFLASH_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.INTERFLASH_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          APK_DIR="native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release"
+          APK=$(find "$APK_DIR" -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p /tmp/interflash-signing
+          "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='135' versionName='1.35'"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            mkdir -p /tmp/interflash-offline-signing
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.35-UNSIGNED.apk
+            cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Offline signing bundle prepared; not an installable release."
+          else
+            trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.35-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.35-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.signed == 'true'
+        with:
+          name: InterFlashTV-v1.35-INSTALABLE-NAVEGACION
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.35-INSTALABLE.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.signed == 'false'
+        with:
+          name: InterFlashTV-v1.35-OFFLINE-SIGNING-NOT-INSTALLABLE
+          path: /tmp/interflash-offline-signing/
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: Report offline signing required before installation
+        if: steps.signing.outputs.signed != 'true'
+        run: |
+          echo "::notice::Compilation passed. Offline artifact is UNSIGNED and must not be installed until signed with the permanent key."

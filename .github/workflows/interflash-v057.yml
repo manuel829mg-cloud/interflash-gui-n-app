@@ -24,4 +24,4 @@ jobs:
       - name: Inspect navigation
         run: |
           cd native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features
-          grep -rnE 'loadChannelsForCategory|showCategoryBrowser|showCategories\(' . | head -70; grep -A42 'fun loadChannelsForCategory' live/LiveViewModel.kt; sed -n '538,572p' live/LiveStage.kt; sed -n '90,104p;204,224p' shell/components/ChannelListOverlay.kt
+          grep -rnE 'CategoryBrowserOverlay|ChannelListOverlay|showCategoryBrowser|loadChannelsForCategory|zapChannels|LiveCategories\(' "$GITHUB_WORKSPACE/native-v057" --include='*.py' --include='*.inc' | cut -c1-190 | head -70; grep -nE 'fun armForCategory|fun armForKey' -A25 live/*kt

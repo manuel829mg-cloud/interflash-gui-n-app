@@ -24,4 +24,4 @@ jobs:
       - name: Inspect navigation
         run: |
           cd native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features
-          grep -nE 'selectedKey|firstItemFocus|clientMode|categoriesOpen|separate|rowFocus\(|LaunchedEffect\(' live/LiveScreen.kt | head -90; sed -n '416,443p' live/LiveStage.kt; grep -rn 'LiveStageRow(' .
+          sed -n '210,231p;281,307p;621,638p;700,716p' live/LiveScreen.kt; grep -nE 'onSelect|onNavigateRight|entry.label|entry.name|onFocusChanged' live/LiveStage.kt; grep -rn 'Reproduciendo\|TV en directo\|Vistos recientemente' . | cut -c1-140 | head; grep -n 'LaunchedEffect\|withFrameNanos' shell/components/ChannelListOverlay.kt; grep -rinE 'lzma|b64decode|base64 -d' "$GITHUB_WORKSPACE/native-v057" --include='*.py' | cut -c1-130 | head

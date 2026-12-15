@@ -1,7 +1,7 @@
-name: Inter Flash TV 1.33 - Categorías en Películas y Series
+name: Inter Flash TV 1.34 - Categorías en Películas y Series
 on:
   push:
-    branches: ['fix/v133-preview-categorias']
+    branches: ['fix/v134-iconos-transparentes']
     paths: ['native-v057/category-strip.py', 'native-v057/CountryFolderFlags.kt.inc', 'native-v057/vivord-catalog.py', 'native-v057/VivoRD.m3u8', 'native-v057/menu-art/**', 'native-v057/interflash-zte-shortcuts.py', 'native-v057/interflash-v118-catalogue-navigation.py', 'native-v057/movie-startup.py', 'native-v057/movie-sheet.py', 'native-v057/MovieSelectionSheet.kt.inc', 'native-v057/interflash-v096-premium-blue-latino.py', 'native-v057/interflash-v102-full-carousel.py', 'native-v057/interflash-v103-library-wall.py', '.github/workflows/interflash-v057.yml']
   workflow_dispatch:
 permissions:
@@ -1264,23 +1264,8 @@ jobs:
           for folder,more,star in [('values','More content','Favorites'),('values-es','Más contenido','Favoritos')]:
               (p.parents[7]/'res'/folder/'strings_folders.xml').write_text(f'<resources><string name="if_more_titles">{more}</string><string name="if_starred_titles">{star}</string></resources>')
           edit('            CinemaCategoryRail(','''            val starredLabel = stringResource(tv.own.owntv.R.string.if_starred_titles)
-                      CinemaCategoryRail(
-                          folderArt = { folder ->
-                              val folderFlow = remember(folder) { categoryFlow(folder) }
-                              val page = folderFlow.collectAsLazyPagingItems()
-                              val covers = page.itemSnapshotList.items.take(12).mapNotNull { poster(it) }.distinct().take(3)
-                              if (covers.isNotEmpty()) {
-                                  Row(Modifier.fillMaxSize()) {
-                                      for (cover in covers) {
-                                          AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop,
-                                              modifier = Modifier.weight(1f).fillMaxHeight())
-                                      }
-                                  }
-                                  Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.59f)))
-                              }
-                          },''')
+                      CinemaCategoryRail(''')
           edit('entries = stripEntries.sortedBy { entry ->','entries = stripEntries.sortedBy { entry ->\n                    if ('+fav.replace('stringResourcePlaceholder','starredLabel')+' || entry.label.trim().equals(starredLabel, ignoreCase = true)) return@sortedBy -1')
-          edit('private fun CinemaCategoryRail(', 'private fun CinemaCategoryRail(\n    folderArt: @Composable (LiveKey) -> Unit,')
           a=s.index('private fun CinemaCategoryRail(')
           b=s.index('            Row(\n                Modifier.width(width)',a)
           c=s.index('                verticalAlignment = Alignment.CenterVertically,',b)
@@ -1314,17 +1299,34 @@ jobs:
           
           '''+s[g:]
           p.write_text(s)
-          # Inter Flash TV 1.33
+          for icon,vector in {"crunch":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FF7020\" android:pathData=\"M28 58A29 29 0 1 1 60 28A25 25 0 1 0 28 58 M56 34A19 19 0 1 1 36 17A11 11 0 1 0 56 34\"/></vector>","fav":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FF405D\" android:pathData=\"M32 57L8 33C-8 13 17 -3 32 15C47 -3 72 13 56 33Z\"/></vector>","history":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#70DBFF\" android:pathData=\"M10 13A27 27 0 1 1 6 42L12 40A21 21 0 1 0 15 18L24 26H3V5Z M29 17H35V31L46 39L42 44L29 34Z\"/></vector>","alien":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#A6F872\" android:pathData=\"M32 60C20 56 3 38 6 22C9 -4 55 -4 58 22C61 38 44 56 32 60Z M13 24Q29 26 29 41Q15 40 13 24Z M51 24Q35 26 35 41Q49 40 51 24Z\"/></vector>","top":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FFCA45\" android:pathData=\"M5 16L20 29L32 6L44 29L59 16L53 46H11Z M11 50H53V57H11Z\"/></vector>","new":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FFC857\" android:pathData=\"M32 1L40 22L63 23L45 38L51 60L32 47L13 60L19 38L1 23L24 22Z\"/></vector>","action":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FFAD25\" android:pathData=\"M30 2H54L36 25H55L12 63L25 36H9Z\"/></vector>","horror":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#F4F5FF\" android:pathData=\"M18 45C-6 34 3 4 32 4C61 4 70 34 46 45V57H39V49H35V57H29V49H25V57H18Z M12 29a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M36 29a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M32 36L28 43H36Z\"/></vector>","comedy":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#65E6CC\" android:pathData=\"M2 9Q18 16 34 9Q34 44 18 47Q2 44 2 9Z M7 19L15 21L8 24Z M29 19L21 21L28 24Z M9 29Q18 34 27 29Q18 45 9 29Z M36 24Q49 27 62 21Q62 54 47 58Q36 55 31 43Q36 37 36 24Z M38 32L45 34L39 37Z M57 32L50 34L56 37Z M39 48Q47 35 55 48Q47 44 39 48Z\"/></vector>","love":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FF719B\" android:pathData=\"M21 42L4 24C-5 11 12 1 21 14C30 1 47 11 38 24Z M44 59L27 41C18 28 35 18 44 31C53 18 70 28 61 41Z\"/></vector>","space":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#AF9AFF\" android:pathData=\"M10 36A22 22 0 0 1 49 18Z M54 28A22 22 0 0 1 15 46Z M2 41L60 14L62 20L4 47Z\"/></vector>","rd":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#125ED7\" android:pathData=\"M2 11H28V28H2Z M36 36H62V53H36Z\"/><path android:fillType=\"evenOdd\" android:fillColor=\"#FF354B\" android:pathData=\"M36 11H62V28H36Z M2 36H28V53H2Z\"/><path android:fillType=\"evenOdd\" android:fillColor=\"#FFFFFF\" android:pathData=\"M28 11H36V28H62V36H36V53H28V36H2V28H28Z\"/></vector>","reel":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#DCE7F5\" android:pathData=\"M32 3A28 28 0 1 1 32 59A28 28 0 1 1 32 3 M32 8a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M32 40a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M16 24a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M48 24a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M31 53H62V59H31Z\"/></vector>"}.items():
+              (p.parents[7]/'res/drawable'/f'if_icon_{icon}.xml').write_text(vector)
+          # Inter Flash TV 1.34
           edit("Color(0xD004142B)", "Color.Transparent")
           edit("if (focused) Color(0xFF073954) else Color(0xFF061933)", "Color.Transparent")
-          edit('val logo = platformLogo(entry)', '''val brand = platformLogo(entry)
+          edit('val logo = platformLogo(entry)', '''val symbol = when {
+                              entry.label.contains("anime", true) || entry.label.contains("animé", true) || entry.label.contains("muñequito", true) || entry.label.contains("munequito", true) || entry.label.contains("cartoon", true) || entry.label.contains("crunchyroll", true) -> tv.own.owntv.R.drawable.if_icon_crunch
+                              entry.label.contains("favorit", true) || entry.label.contains("favorite", true) || entry.label.contains("starred", true) -> tv.own.owntv.R.drawable.if_icon_fav
+                              entry.label.contains("historial", true) || entry.label.contains("history", true) -> tv.own.owntv.R.drawable.if_icon_history
+                              entry.label.contains("alien", true) -> tv.own.owntv.R.drawable.if_icon_alien
+                              entry.label.contains("top", true) || entry.label.contains("mejores", true) -> tv.own.owntv.R.drawable.if_icon_top
+                              entry.label.contains("estreno", true) || entry.label.contains("2026", true) || entry.label.contains("novedad", true) || entry.label.contains("release", true) -> tv.own.owntv.R.drawable.if_icon_new
+                              entry.label.contains("acción", true) || entry.label.contains("accion", true) || entry.label.contains("action", true) -> tv.own.owntv.R.drawable.if_icon_action
+                              entry.label.contains("terror", true) || entry.label.contains("horror", true) -> tv.own.owntv.R.drawable.if_icon_horror
+                              entry.label.contains("comedia", true) || entry.label.contains("comedy", true) -> tv.own.owntv.R.drawable.if_icon_comedy
+                              entry.label.contains("romance", true) || entry.label.contains("románt", true) || entry.label.contains("romant", true) -> tv.own.owntv.R.drawable.if_icon_love
+                              entry.label.contains("ficción", true) || entry.label.contains("ficcion", true) || entry.label.contains("sci-fi", true) || entry.label.contains("science", true) -> tv.own.owntv.R.drawable.if_icon_space
+                              entry.label.contains("dominican", true) -> tv.own.owntv.R.drawable.if_icon_rd
+                              else -> tv.own.owntv.R.drawable.if_icon_reel
+                          }
+                          val brand = if (symbol == tv.own.owntv.R.drawable.if_icon_crunch) null else platformLogo(entry)
                           val secondDisney = brand == tv.own.owntv.R.drawable.if_brand_disney &&
                               entries.take(index).any { platformLogo(it) == brand }
                           val logo = if (secondDisney) null else brand
                           val shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(1f, 2f), 5f)''')
           a=s.index('                if (logo == null)',s.index('val secondDisney'))
           b=s.index('private fun platformLogo',a)
-          s=s[:a]+'''                if (logo == null) folderArt(entry.item.key)
+          s=s[:a]+'''                
                           Column(Modifier.fillMaxSize().padding(horizontal = 10.mpx, vertical = 9.mpx),
                               horizontalAlignment = Alignment.CenterHorizontally) {
                               Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -1344,7 +1346,9 @@ jobs:
                                           name.contains("acción", true) -> 3
                                           else -> 0
                                       }
-                                      Text(name, style = stageText(if (name.length > 16) 22 else 28, 800).copy(
+                                      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.mpx)) {
+                                          androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(symbol), contentDescription = null, modifier = Modifier.size(39.mpx))
+                                      Text(name, style = stageText(if (name.length > 16) 19 else 23, 800).copy(
                                           shadow = shadow,
                                           fontFamily = when (variant) {
                                               1 -> androidx.compose.ui.text.font.FontFamily.Monospace
@@ -1355,22 +1359,10 @@ jobs:
                                           color = Color.White, maxLines = 2,
                                           textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                           overflow = TextOverflow.Ellipsis)
+                                      }
                                   }
                               }
                               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.mpx)) {
-                                  if (logo == null) {
-                                      androidx.compose.foundation.Canvas(Modifier.size(21.mpx)) {
-                                          val r = size.minDimension / 2f
-                                          drawCircle(Color.White, r * .9f, style = androidx.compose.ui.graphics.drawscope.Stroke(r * .14f))
-                                          for (i in 0..3) {
-                                              val t = i * Math.PI / 2
-                                              drawCircle(Color.White, r * .2f, center + androidx.compose.ui.geometry.Offset(
-                                                  kotlin.math.cos(t).toFloat() * r * .5f, kotlin.math.sin(t).toFloat() * r * .5f))
-                                          }
-                                          drawLine(Color.White, center + androidx.compose.ui.geometry.Offset(0f,r*.9f),
-                                              center + androidx.compose.ui.geometry.Offset(r,r*.9f),r*.13f)
-                                      }
-                                  }
                                   entry.count?.let { total ->
                                       Text(tv.own.owntv.ui.components.formatCount(total), style = stageText(21,700).copy(shadow = shadow), color = Color.White)
                                   }
@@ -1431,7 +1423,7 @@ jobs:
           inventory=checker['_inventory']()
           for file in (m,p):
               rel=str(file.relative_to(app))
-              for token in ['terror','navidad','acción','https://','  ·  ']:
+              for token in ['navidad','https://','  ·  '] + ["anime","animé","muñequito","munequito","cartoon","crunchyroll","favorit","favorite","starred","historial","history","alien","top","mejores","estreno","2026","novedad","release","acción","accion","action","terror","horror","comedia","comedy","romance","románt","romant","ficción","ficcion","sci-fi","science","dominican"]:
                   if (rel,checker['_normalize'](token)) in inventory:
                       subprocess.run(['python3','tools/i18n/check_hardcoded_strings.py','classify-safe','--path',rel,'--text',token,'--category','technical'],cwd=app,check=True)
           print('Favorites rule',fav)
@@ -1439,8 +1431,8 @@ jobs:
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '133'
-          VERSION_NAME: '1.33'
+          VERSION_CODE: '134'
+          VERSION_NAME: '1.34'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -1516,31 +1508,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='133' versionName='1.33'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='133' versionName='1.34'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.33-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.34-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.33-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.33-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.34-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.34-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v1.33-INSTALABLE-NAVEGACION
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.33-INSTALABLE.apk
+          name: InterFlashTV-v1.34-INSTALABLE-NAVEGACION
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.34-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v1.33-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v1.34-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2

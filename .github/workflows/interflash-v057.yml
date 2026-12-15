@@ -1,7 +1,7 @@
-name: Inter Flash TV 1.34 - Categorías en Películas y Series
+name: Inter Flash TV 1.35 - TV en dos columnas y Anime
 on:
   push:
-    branches: ['fix/v134-iconos-transparentes']
+    branches: ['fix/v135-tv-dos-columnas']
     paths: ['native-v057/category-strip.py', 'native-v057/CountryFolderFlags.kt.inc', 'native-v057/vivord-catalog.py', 'native-v057/VivoRD.m3u8', 'native-v057/menu-art/**', 'native-v057/interflash-zte-shortcuts.py', 'native-v057/interflash-v118-catalogue-navigation.py', 'native-v057/movie-startup.py', 'native-v057/movie-sheet.py', 'native-v057/MovieSelectionSheet.kt.inc', 'native-v057/interflash-v096-premium-blue-latino.py', 'native-v057/interflash-v102-full-carousel.py', 'native-v057/interflash-v103-library-wall.py', '.github/workflows/interflash-v057.yml']
   workflow_dispatch:
 permissions:
@@ -1188,9 +1188,9 @@ jobs:
           b=s.index('                        else -> 4',a)
           s=s[:a]+"""                    when (platformLogo(entry)) {
                                   tv.own.owntv.R.drawable.if_brand_netflix -> 0
-                                  tv.own.owntv.R.drawable.if_brand_disney -> 1
-                                  tv.own.owntv.R.drawable.if_brand_hbo -> 2
-                                  tv.own.owntv.R.drawable.if_brand_prime -> 3
+                                  tv.own.owntv.R.drawable.if_brand_disney -> 3
+                                  tv.own.owntv.R.drawable.if_brand_hbo -> 1
+                                  tv.own.owntv.R.drawable.if_brand_prime -> 4
           """+s[b:]
           p.write_text(s)
           PY
@@ -1265,7 +1265,7 @@ jobs:
               (p.parents[7]/'res'/folder/'strings_folders.xml').write_text(f'<resources><string name="if_more_titles">{more}</string><string name="if_starred_titles">{star}</string></resources>')
           edit('            CinemaCategoryRail(','''            val starredLabel = stringResource(tv.own.owntv.R.string.if_starred_titles)
                       CinemaCategoryRail(''')
-          edit('entries = stripEntries.sortedBy { entry ->','entries = stripEntries.sortedBy { entry ->\n                    if ('+fav.replace('stringResourcePlaceholder','starredLabel')+' || entry.label.trim().equals(starredLabel, ignoreCase = true)) return@sortedBy -1')
+          edit('entries = stripEntries.sortedBy { entry ->','entries = stripEntries.sortedBy { entry ->\n                    if ('+fav.replace('stringResourcePlaceholder','starredLabel')+' || entry.label.trim().equals(starredLabel, ignoreCase = true)) return@sortedBy -1\n                    if (entry.label.contains("anime", true) || entry.label.contains("animé", true) || entry.label.contains("crunchyroll", true)) return@sortedBy 2')
           a=s.index('private fun CinemaCategoryRail(')
           b=s.index('            Row(\n                Modifier.width(width)',a)
           c=s.index('                verticalAlignment = Alignment.CenterVertically,',b)
@@ -1301,7 +1301,7 @@ jobs:
           p.write_text(s)
           for icon,vector in {"crunch":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FF7020\" android:pathData=\"M28 58A29 29 0 1 1 60 28A25 25 0 1 0 28 58 M56 34A19 19 0 1 1 36 17A11 11 0 1 0 56 34\"/></vector>","fav":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FF405D\" android:pathData=\"M32 57L8 33C-8 13 17 -3 32 15C47 -3 72 13 56 33Z\"/></vector>","history":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#70DBFF\" android:pathData=\"M10 13A27 27 0 1 1 6 42L12 40A21 21 0 1 0 15 18L24 26H3V5Z M29 17H35V31L46 39L42 44L29 34Z\"/></vector>","alien":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#A6F872\" android:pathData=\"M32 60C20 56 3 38 6 22C9 -4 55 -4 58 22C61 38 44 56 32 60Z M13 24Q29 26 29 41Q15 40 13 24Z M51 24Q35 26 35 41Q49 40 51 24Z\"/></vector>","top":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FFCA45\" android:pathData=\"M5 16L20 29L32 6L44 29L59 16L53 46H11Z M11 50H53V57H11Z\"/></vector>","new":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FFC857\" android:pathData=\"M32 1L40 22L63 23L45 38L51 60L32 47L13 60L19 38L1 23L24 22Z\"/></vector>","action":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FFAD25\" android:pathData=\"M30 2H54L36 25H55L12 63L25 36H9Z\"/></vector>","horror":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#F4F5FF\" android:pathData=\"M18 45C-6 34 3 4 32 4C61 4 70 34 46 45V57H39V49H35V57H29V49H25V57H18Z M12 29a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M36 29a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M32 36L28 43H36Z\"/></vector>","comedy":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#65E6CC\" android:pathData=\"M2 9Q18 16 34 9Q34 44 18 47Q2 44 2 9Z M7 19L15 21L8 24Z M29 19L21 21L28 24Z M9 29Q18 34 27 29Q18 45 9 29Z M36 24Q49 27 62 21Q62 54 47 58Q36 55 31 43Q36 37 36 24Z M38 32L45 34L39 37Z M57 32L50 34L56 37Z M39 48Q47 35 55 48Q47 44 39 48Z\"/></vector>","love":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#FF719B\" android:pathData=\"M21 42L4 24C-5 11 12 1 21 14C30 1 47 11 38 24Z M44 59L27 41C18 28 35 18 44 31C53 18 70 28 61 41Z\"/></vector>","space":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#AF9AFF\" android:pathData=\"M10 36A22 22 0 0 1 49 18Z M54 28A22 22 0 0 1 15 46Z M2 41L60 14L62 20L4 47Z\"/></vector>","rd":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#125ED7\" android:pathData=\"M2 11H28V28H2Z M36 36H62V53H36Z\"/><path android:fillType=\"evenOdd\" android:fillColor=\"#FF354B\" android:pathData=\"M36 11H62V28H36Z M2 36H28V53H2Z\"/><path android:fillType=\"evenOdd\" android:fillColor=\"#FFFFFF\" android:pathData=\"M28 11H36V28H62V36H36V53H28V36H2V28H28Z\"/></vector>","reel":"<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"64dp\" android:height=\"64dp\" android:viewportWidth=\"64\" android:viewportHeight=\"64\"><path android:fillType=\"evenOdd\" android:fillColor=\"#DCE7F5\" android:pathData=\"M32 3A28 28 0 1 1 32 59A28 28 0 1 1 32 3 M32 8a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M32 40a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M16 24a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M48 24a7 7 0 1 0 0 14a7 7 0 1 0 0 -14 M31 53H62V59H31Z\"/></vector>"}.items():
               (p.parents[7]/'res/drawable'/f'if_icon_{icon}.xml').write_text(vector)
-          # Inter Flash TV 1.34
+          # Inter Flash TV 1.35
           edit("Color(0xD004142B)", "Color.Transparent")
           edit("if (focused) Color(0xFF073954) else Color(0xFF061933)", "Color.Transparent")
           edit('val logo = platformLogo(entry)', '''val symbol = when {
@@ -1330,7 +1330,12 @@ jobs:
                           Column(Modifier.fillMaxSize().padding(horizontal = 10.mpx, vertical = 9.mpx),
                               horizontalAlignment = Alignment.CenterHorizontally) {
                               Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                  if (logo != null) {
+                                  if (symbol == tv.own.owntv.R.drawable.if_icon_crunch && (entry.label.contains("anime", true) || entry.label.contains("animé", true) || entry.label.contains("crunchyroll", true))) {
+                                      Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                          androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(symbol), contentDescription = entry.label, modifier = Modifier.size(56.mpx))
+                                          Text("crunchyroll", style = stageText(26, 800), color = Color(0xFFFF7020), maxLines = 1)
+                                      }
+                                  } else if (logo != null) {
                                       androidx.compose.foundation.Image(
                                           painter = androidx.compose.ui.res.painterResource(logo),
                                           contentDescription = entry.label, contentScale = ContentScale.Fit,
@@ -1428,11 +1433,49 @@ jobs:
                       subprocess.run(['python3','tools/i18n/check_hardcoded_strings.py','classify-safe','--path',rel,'--text',token,'--category','technical'],cwd=app,check=True)
           print('Favorites rule',fav)
           PY
+      - name: Pair live folders and channels
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features/shell')
+          def change(file,*pairs):
+              p=root/file
+              s=p.read_text()
+              for a,b in pairs:
+                  assert a in s,a
+                  s=s.replace(a,b,1)
+              p.write_text(s)
+          change('components/CategoryBrowserOverlay.kt',
+           ('modifier: Modifier = Modifier,','modifier: Modifier = Modifier,\n    paired: Boolean = false,\n    active: Boolean = true,'),
+           ('LaunchedEffect(Unit) {','LaunchedEffect(active) {\n        if (!active) return@LaunchedEffect'),
+           ('BackHandler {','BackHandler(enabled = active) {'),
+           ('.width(440.mpx)', '.width(if (paired) 372.mpx else 440.mpx)'),
+           ('if (!typing && e.type', '''if (paired && !typing && e.type == KeyEventType.KeyDown && e.key.horizontalDirection(layoutDirection) == HorizontalDirection.END && focusedIndex in entries.indices) {
+                                  onSelect(entries[focusedIndex].item.key)
+                                  true
+                              } else if (!typing && e.type'''))
+          change('components/ChannelListOverlay.kt',
+           ('onOpenCategories: (() -> Unit)? = null,','onOpenCategories: (() -> Unit)? = null,\n    paired: Boolean = false,\n    active: Boolean = true,'),
+           ('LaunchedEffect(Unit) {','LaunchedEffect(active, currentIndex) {\n        if (!active) return@LaunchedEffect'),
+           ('BackHandler {','BackHandler(enabled = active) {'),
+           ('if (history) 760.mpx else 720.mpx','if (paired) 570.mpx else if (history) 760.mpx else 720.mpx'))
+          p=root/'OwnTVShell.kt'
+          s=p.read_text()
+          a=s.index('if (showCategoryBrowser) {',s.index('if (showChannelList && isLiveChannel) {'))
+          b=s.index('// Right — recently watched',a)
+          t=s[a:b].replace('if (showCategoryBrowser) {','if (browserRailItems.isNotEmpty()) {').replace('} else if (zapChannels.isNotEmpty()) {','}\n                    if (zapChannels.isNotEmpty()) {')
+          t=t.replace('onDismiss = { liveVm.hideCategoryBrowser() },','onDismiss = { liveVm.hideCategoryBrowser(); showChannelList = false },\n                            paired = true, active = showCategoryBrowser || zapChannels.isEmpty(),')
+          t=t.replace('onOpenCategories = { liveVm.showCategories() },\n                            modifier = Modifier.fillMaxSize(),','''onOpenCategories = if (browserRailItems.isNotEmpty()) ({ liveVm.showCategories() }) else null,
+                                      paired = true, active = !showCategoryBrowser || browserRailItems.isEmpty(),
+                                      modifier = Modifier.fillMaxSize().padding(start = if (browserRailItems.isNotEmpty()) 380.mpx else 0.mpx),''')
+          assert t.count('paired = true')==2
+          p.write_text(s[:a]+t+s[b:])
+          PY
       - name: Compile stable-package update with original VOD player
         working-directory: native-source/InterFlashTV-OwnTV
         env:
-          VERSION_CODE: '134'
-          VERSION_NAME: '1.34'
+          VERSION_CODE: '135'
+          VERSION_NAME: '1.35'
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleStandardRelease -Powntv.corePath=../OwnTV_Core-main -Pkotlin.compiler.execution.strategy=in-process --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:ActiveProcessorCount=2"
@@ -1508,31 +1551,31 @@ jobs:
           SDK_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p /tmp/interflash-signing
           "$SDK_BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/interflash-signing/aligned.apk
-          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='134' versionName='1.34'"
+          "$SDK_BUILD_TOOLS/aapt" dump badging /tmp/interflash-signing/aligned.apk | grep -F "package: name='com.interflash.tv.player' versionCode='135' versionName='1.35'"
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             mkdir -p /tmp/interflash-offline-signing
-            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.34-UNSIGNED.apk
+            cp /tmp/interflash-signing/aligned.apk /tmp/interflash-offline-signing/InterFlashTV-v1.35-UNSIGNED.apk
             cp "$SDK_BUILD_TOOLS/lib/apksigner.jar" /tmp/interflash-offline-signing/apksigner.jar
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Offline signing bundle prepared; not an installable release."
           else
             trap 'rm -f /tmp/interflash-signing/release.jks' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > /tmp/interflash-signing/release.jks
-            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.34-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
-            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.34-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
+            "$SDK_BUILD_TOOLS/apksigner" sign --ks /tmp/interflash-signing/release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_DIR/InterFlashTV-v1.35-INSTALABLE.apk" /tmp/interflash-signing/aligned.apk
+            "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_DIR/InterFlashTV-v1.35-INSTALABLE.apk" > /tmp/interflash-signing/verification.txt
             grep -Fqi 'Signer #1 certificate SHA-256 digest: 8cb4c6c8781a03ac6e08179b21942607b1dc7274ae54afafb4d7cbab1677daea' /tmp/interflash-signing/verification.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'true'
         with:
-          name: InterFlashTV-v1.34-INSTALABLE-NAVEGACION
-          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.34-INSTALABLE.apk
+          name: InterFlashTV-v1.35-INSTALABLE-NAVEGACION
+          path: native-source/InterFlashTV-OwnTV/app/build/outputs/apk/standard/release/InterFlashTV-v1.35-INSTALABLE.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.signed == 'false'
         with:
-          name: InterFlashTV-v1.34-OFFLINE-SIGNING-NOT-INSTALLABLE
+          name: InterFlashTV-v1.35-OFFLINE-SIGNING-NOT-INSTALLABLE
           path: /tmp/interflash-offline-signing/
           if-no-files-found: error
           retention-days: 2

@@ -24,4 +24,4 @@ jobs:
       - name: Inspect navigation
         run: |
           cd native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features
-          for f in shell/components/{ChannelListOverlay,CategoryBrowserOverlay}.kt live/LiveScreen.kt; do echo FILE=$f; grep -nE 'Focus|[Cc]ategory|rail|LaunchedEffect|[Ss]electGroup' "$f"; done
+          grep -rnE 'CategoryBrowserOverlay\(|ChannelListOverlay\(|LiveCategories\(' .; cat shell/components/CategoryBrowserOverlay.kt; sed -n '75,127p;181,223p' shell/components/ChannelListOverlay.kt; sed -n '485,574p' live/LiveStage.kt; sed -n '410,455p;550,565p' live/LiveScreen.kt

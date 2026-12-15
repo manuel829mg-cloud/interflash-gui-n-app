@@ -21,8 +21,7 @@ jobs:
           cat native-v057/source.part*.b64 | base64 -d > /tmp/native.tar.xz
           mkdir native-source
           tar -xJf /tmp/native.tar.xz -C native-source
-      - name: Inspect live navigation
+      - name: Inspect navigation
         run: |
-          cd native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv
-          grep -rnE 'requestFocus|[Cc]ategorySelected|[Cc]ategoryClick|[Cc]hannelFocus|[Cc]ategoryFocus|[Cc]ategoriesFocus|[Cc]hannelsFocus' features/live | head -180
-          find . -iname '*channel*' -o -iname '*categor*' | head -90
+          cd native-source/InterFlashTV-OwnTV/app/src/main/java/tv/own/owntv/features
+          for f in shell/components/{ChannelListOverlay,CategoryBrowserOverlay}.kt live/LiveScreen.kt; do echo FILE=$f; grep -nE 'Focus|[Cc]ategory|rail|LaunchedEffect|[Ss]electGroup' "$f"; done

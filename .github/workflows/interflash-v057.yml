@@ -1456,7 +1456,7 @@ jobs:
                               } else if (!typing && e.type'''))
           change('components/ChannelListOverlay.kt',
            ('onOpenCategories: (() -> Unit)? = null,','onOpenCategories: (() -> Unit)? = null,\n    paired: Boolean = false,\n    active: Boolean = true,'),
-           ('LaunchedEffect(Unit) {','LaunchedEffect(active, currentIndex) {\n        if (!active) return@LaunchedEffect'),
+           ('LaunchedEffect(Unit) {','LaunchedEffect(active, currentIndex, if (paired) channels.firstOrNull()?.id else null) {\n        if (!active) return@LaunchedEffect'),
            ('BackHandler {','BackHandler(enabled = active) {'),
            ('if (history) 760.mpx else 720.mpx','if (paired) 570.mpx else if (history) 760.mpx else 720.mpx'))
           p=root/'OwnTVShell.kt'
